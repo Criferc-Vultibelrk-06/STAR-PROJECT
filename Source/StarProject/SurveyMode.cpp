@@ -1,5 +1,6 @@
 #include "SurveyMode.h"
 #include "SurveyTerrain.h"
+#include "CollisionQueryParams.h"
 #include "SurveyWorld.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
@@ -21,6 +22,39 @@ constexpr double ShipHeight = 220.;
 FVector Surface(const FVector& Direction, double Height)
 {
     return Direction.GetSafeNormal() * (SurveyTerrain::GroundRadius(Direction) + Height);
+}
+
+// Standing height includes climbable ledges below the feet. Head-high rock walls
+// are handled by the body sweep rather than being treated as a new floor.
+double WalkingFloor(UWorld* World, const FVector& Eye)
+{
+    const FVector Up=Eye.GetSafeNormal();
+    const double Ground=SurveyTerrain::GroundRadius(Up);
+    const FVector Feet=Eye-Up*EyeHeight;
+    FHitResult Hit;
+    if (World->LineTraceSingleByChannel(Hit,Feet+Up*32.,Up*(Ground-3.),ECC_GameTraceChannel1)
+        && FVector::DotProduct(Hit.ImpactNormal,Up)>.55)
+        return FMath::Max(Ground,Hit.ImpactPoint.Size());
+    return Ground;
+}
+
+FVector SweepRock(UWorld* World,const FVector& Start,const FVector& End,bool Flying)
+{
+    const FVector Up=Start.GetSafeNormal();
+    // Keep shoe-height chips traversable. The upper part of the capsule blocks boulders.
+    const FVector Offset=Flying ? FVector::ZeroVector : Up*(-66.);
+    const FCollisionShape Shape=Flying ? FCollisionShape::MakeSphere(160.f) : FCollisionShape::MakeCapsule(32.f,75.f);
+    FHitResult Hit;
+    const FVector Delta=End-Start;
+    const FQuat Rotation=FQuat::FindBetweenNormals(FVector::ZAxisVector,Up);
+    if (Delta.IsNearlyZero() || !World->SweepSingleByChannel(Hit,Start+Offset,End+Offset,Rotation,ECC_GameTraceChannel1,Shape))
+        return End;
+    const FVector Contact=Start+Delta*FMath::Max(0.,double(Hit.Time)-.002);
+    const FVector Remaining=End-Contact;
+    const FVector Slide=Remaining-FMath::Min(0.,FVector::DotProduct(Remaining,Hit.Normal))*Hit.Normal;
+    if (!Slide.IsNearlyZero() && !World->SweepSingleByChannel(Hit,Contact+Offset,Contact+Offset+Slide,Rotation,ECC_GameTraceChannel1,Shape))
+        return Contact+Slide;
+    return Contact;
 }
 
 AActor* MakeBody(UWorld* World)
@@ -112,11 +146,24 @@ void ASurveyPawn::Tick(float Dt)
         }
         else if (bFlying && Altitude() < ShipHeight+35.)
         {
-            bFlying = false;
-            Ship->SetActorHiddenInGame(false);
-            P = Surface(P + Heading*520.,EyeHeight);
+            for (int32 Side = 0; Side < 8; ++Side)
+            {
+                const FVector Exit = Surface(P + Heading.RotateAngleAxis(45. * Side, Up) * 520., EyeHeight);
+                const FVector LocalUp = Exit.GetSafeNormal();
+                const FQuat Rotation = FQuat::FindBetweenNormals(FVector::ZAxisVector, LocalUp);
+                if (GetWorld()->OverlapBlockingTestByChannel(Exit - LocalUp * 66., Rotation,
+                    ECC_GameTraceChannel1, FCollisionShape::MakeCapsule(32.f, 75.f)))
+                    continue;
+                P = Exit;
+                bFlying = false;
+                Ship->SetActorHiddenInGame(false);
+                break;
+            }
         }
     }
+    const FVector MoveStart=P;
+    const double OldFloor=bFlying ? 0. : WalkingFloor(GetWorld(),P);
+    const bool Grounded=!bFlying && P.Size()-OldFloor<=EyeHeight+1.;
     Up = P.GetSafeNormal();
     const FVector Right = FVector::CrossProduct(Up,Heading).GetSafeNormal();
     const FVector View = Heading.RotateAngleAxis(-Pitch,Right);
@@ -126,19 +173,21 @@ void ASurveyPawn::Tick(float Dt)
     const FVector Delta = Move.GetClampedToMaxSize(1.) * Speed * Dt;
     double NextRadius = P.Size() + FVector::DotProduct(Delta,Up);
     const FVector NextUp = (P + Delta).GetSafeNormal();
-    if (!bFlying && Altitude() <= EyeHeight+1. && JumpSpeed <= 0.)
-        NextRadius = SurveyTerrain::GroundRadius(NextUp)+EyeHeight;
+    if (Grounded && JumpSpeed<=0.)
+        NextRadius=WalkingFloor(GetWorld(),NextUp*NextRadius)+EyeHeight;
     P = NextUp * NextRadius;
     if (!bFlying)
     {
-        if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) && Altitude() <= EyeHeight+1.) JumpSpeed = 450.;
+        if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) && Grounded) JumpSpeed = 450.;
         JumpSpeed -= 980.*Dt;
         P += Up*JumpSpeed*Dt;
     }
-    const double Floor = bFlying ? ShipHeight : EyeHeight;
-    if (P.Size() <= SurveyTerrain::GroundRadius(P) + Floor)
+    P=SweepRock(GetWorld(),MoveStart,P,bFlying);
+    const double Floor=bFlying ? ShipHeight : EyeHeight;
+    const double Support=bFlying ? SurveyTerrain::GroundRadius(P) : WalkingFloor(GetWorld(),P);
+    if (P.Size() <= Support+Floor)
     {
-        P = Surface(P,Floor);
+        P = P.GetSafeNormal()*(Support+Floor);
         JumpSpeed = 0;
     }
     SetActorLocation(P);

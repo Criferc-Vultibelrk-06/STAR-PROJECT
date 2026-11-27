@@ -2,6 +2,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../SurveyTerrain.h"
+#include "../SurveyGeology.h"
+#include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -17,6 +19,7 @@ bool FTerrainContactTest::RunTest(const FString& Parameters)
     const FVector Samples[] = {{1,.34,.09},{.89,.42,-.17},{1,1.00002,.23},{1,.99998,.23},
         {-1,-.5,.5},{.001,.002,1},{.001,.002,-1},{-1,-.73,.114}};
     FCollisionQueryParams Query(SCENE_QUERY_STAT(SurveyTerrainContact),true);
+    for (TActorIterator<ASurveyGeology> Beds(World); Beds; ++Beds) Query.AddIgnoredActor(*Beds);
     for (const FVector& Sample : Samples)
     {
         const FVector N=Sample.GetSafeNormal();

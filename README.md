@@ -29,7 +29,9 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 行星六个面各分为 16 块。近处使用细网格，远处使用粗网格，切换距离带回差。两级网格的边界顶点一致，物理查询始终使用细网格。地表材质由海拔、坡度及程序纹理决定。已保存的材质和关卡位于 `Content/Survey`，UE Python 资产创建脚本在 `Tools`。
 
-下一项场景制作任务是选定赤道着陆区，按人物与飞船的实际尺寸制作第一组岩石和地表细节，再验证降落视线与徒步通行空间。
+从赤道着陆区向东步行可穿过碎石带。山脊沿坡分布层状岩台，撞击盆地边缘分布抛射岩块，盆底可见干裂纹理。着陆区留有飞船起降和人物通行空间。在 World Outliner 的 **System → Surface geology** 中可定位岩石实例，六种岩石网格及其材质位于 `Content/Survey/Geology`。
+
+若要重做岩石资产，先在 Blender 中运行 `Tools/CreateRockMeshes.py`，再在完整的 Unreal Editor 中运行 `Tools/CreateGeologyAssets.py` 导入模型并生成三级细节模型与材质。重建基础关卡后，运行 `Tools/PlaceSurveyGeology.py` 恢复岩石分布。直接打开仓库中的关卡即可试玩。
 
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨

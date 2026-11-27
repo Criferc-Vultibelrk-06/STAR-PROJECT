@@ -50,6 +50,7 @@ ASurveyPlanet::ASurveyPlanet()
         auto* Tile=CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Tile_%02d"),I));
         Tile->SetupAttachment(RootComponent);
         Tile->SetCollisionProfileName(TEXT("BlockAll"));
+        Tile->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Ignore);
         Tiles.Add(Tile);
     }
 }
@@ -106,6 +107,7 @@ void ASurveyPlanet::OnConstruction(const FTransform& Transform)
 void ASurveyPlanet::BeginPlay()
 {
     Super::BeginPlay();
+    for (const auto& Tile : Tiles) Tile->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Ignore);
     BuildTerrain();
     SelectDetail(FVector(SurveyTerrain::MeanRadius,0,0));
 }
