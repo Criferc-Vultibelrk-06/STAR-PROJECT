@@ -30,3 +30,7 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 行星六个面各分为 16 块。近处使用细网格，远处使用粗网格，切换距离带回差。两级网格的边界顶点一致，物理查询始终使用细网格。地表材质由海拔、坡度及程序纹理决定。已保存的材质和关卡位于 `Content/Survey`，UE Python 资产创建脚本在 `Tools`。
 
 下一项场景制作任务是选定赤道着陆区，按人物与飞船的实际尺寸制作第一组岩石和地表细节，再验证降落视线与徒步通行空间。
+
+## 注意 Reminder
+该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
+This project is currently dominated by CODEX (CHATGPT 6.2 Astra). Please pay attention
