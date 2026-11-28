@@ -34,6 +34,10 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 若要重做岩石资产，先在 Blender 中运行 `Tools/CreateRockMeshes.py`，再在完整的 Unreal Editor 中运行 `Tools/CreateGeologyAssets.py` 导入模型并生成三级细节模型与材质。重建基础关卡后，运行 `Tools/PlaceSurveyGeology.py` 恢复岩石分布。直接打开仓库中的关卡即可试玩。
 
+## 更新0.4.0
+
+在原有基础上扩充该行星（#1）半径至约1500km，主城区白模面积约54km^2。空港扩大并远离主城区约15.04km。
+
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
 This project is currently dominated by CODEX (CHATGPT 6.2 Astra). Please pay attention
