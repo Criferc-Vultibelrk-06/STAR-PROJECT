@@ -1,5 +1,7 @@
 #include "SurveyMode.h"
 #include "SurveyPort.h"
+#include "Engine/Canvas.h"
+#include "Engine/GameViewportClient.h"
 #include "SurveyTerrain.h"
 #include "CollisionQueryParams.h"
 #include "SurveyWorld.h"
@@ -125,6 +127,17 @@ ASurveyPawn::ASurveyPawn()
 void ASurveyPawn::BeginPlay()
 {
     Super::BeginPlay();
+    Profile=TEXT("MeridianJournal");
+    const FString Cmd=FCommandLine::Get();
+    FString TestProfile;
+    const bool HasTestProfile=FParse::Value(*Cmd,TEXT("SurveyTestProfile="),TestProfile) && !TestProfile.IsEmpty()
+        && TestProfile.Len()<48 && TestProfile==FPaths::MakeValidFileName(TestProfile);
+    const bool Testing=Cmd.Contains(TEXT("Automation RunTests")) || GetWorld()->WorldType==EWorldType::PIE;
+    bCheckpointEnabled=!Testing || HasTestProfile;
+    if(HasTestProfile) Profile=TEXT("SurveyTest_")+TestProfile;
+    NextSave=30.;
+    if(auto* Viewport=GetWorld()->GetGameViewport())
+        Viewport->OnCloseRequested().AddWeakLambda(this,[this](FViewport*){WriteCheckpoint();});
     SetActorLocation(Surface(FVector::XAxisVector,EyeHeight+33.));
     TActorIterator<ASurveyPort> Ports(GetWorld());
     if(Ports){ Port=*Ports; AddTickPrerequisiteActor(Port); }
@@ -147,11 +160,26 @@ double ASurveyPawn::SurfaceClearance() const
     const FVector P=GetActorLocation();
     return P.Size()-WalkingFloor(GetWorld(),P,bFlying?ShipHeight:EyeHeight);
 }
+void ASurveyPawn::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if(Reason==EEndPlayReason::Quit || Reason==EEndPlayReason::EndPlayInEditor || Reason==EEndPlayReason::LevelTransition) WriteCheckpoint();
+    CloseNavigation();
+    Super::EndPlay(Reason);
+}
 void ASurveyPawn::Tick(float Dt)
 {
     Super::Tick(Dt);
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !Ship) return;
+    if(bFirstTick){bFirstTick=false;ContinueCheckpoint();}
+    if(bCheckpointEnabled && GetWorld()->GetTimeSeconds()>=NextSave){NextSave=GetWorld()->GetTimeSeconds()+30.;WriteCheckpoint();}
+    if(NavigationPanel.IsValid()) return;
+    if(PC->WasInputKeyJustPressed(EKeys::N)){OpenNavigation();return;}
+    if(PC->WasInputKeyJustPressed(EKeys::F5) && WriteCheckpoint()) Report(TEXT("Checkpoint saved"));
+    if(PC->WasInputKeyJustPressed(EKeys::F9)){if(!ContinueCheckpoint()) Report(TEXT("No valid checkpoint"));return;}
+    if(PC->WasInputKeyJustPressed(EKeys::R)) Scan();
+    if(PC->WasInputKeyJustPressed(EKeys::M)) MarkPosition(FString::Printf(TEXT("Field mark %d"),Marks.Num()+1),GetActorLocation(),TEXT(""));
+    const float RealDt=Dt;
     Dt = FMath::Min(Dt,.05f);
     FVector P = GetActorLocation(), Up = P.GetSafeNormal();
     float Dx, Dy;
@@ -213,6 +241,7 @@ void ASurveyPawn::Tick(float Dt)
     if (bFlying) Move += Up*Axis(EKeys::SpaceBar,EKeys::LeftControl);
     const double Cruise=FMath::Clamp(24000.+FMath::Max(0.,P.Size()-SurveyTerrain::MeanRadius-15000.)*1.8,24000.,8000000.);
     double Speed = bFlying ? (PC->IsInputKeyDown(EKeys::LeftShift) ? Cruise : 4200.) : 560.;
+    if (bFlying && PC->IsInputKeyDown(EKeys::LeftAlt)) Speed=250.; // Precision approach, 2.5 m/s in any direction.
     const FVector Delta = Move.GetClampedToMaxSize(1.) * Speed * Dt;
     double NextRadius = P.Size() + FVector::DotProduct(Delta,Up);
     const FVector NextUp = (P + Delta).GetSafeNormal();
@@ -239,6 +268,7 @@ void ASurveyPawn::Tick(float Dt)
         P = P.GetSafeNormal()*(Support+Floor);
         JumpSpeed = 0;
     }
+    VerticalSpeed=(P.Size()-MoveStart.Size())/(100.*FMath::Max(RealDt,.0001f));
     SetActorLocation(P);
     Heading = FVector::VectorPlaneProject(Heading,P.GetSafeNormal()).GetSafeNormal();
     SetActorRotation(FRotationMatrix::MakeFromZX(P.GetSafeNormal(),Heading).Rotator());
@@ -268,12 +298,45 @@ void ASurveyHUD::DrawHUD()
     Super::DrawHUD();
     const auto* Pilot = Cast<ASurveyPawn>(GetOwningPawn());
     if (!Pilot) return;
-    DrawText(FString::Printf(TEXT("%s   |   %.1f m"),Pilot->IsFlying()?TEXT("FLIGHT"):TEXT("SURFACE"),Pilot->Altitude()/100.),FLinearColor::White,30,30);
-    DrawText(TEXT("WASD move  |  Mouse look  |  E board / exit when landed  |  Space jump / climb  |  Ctrl descend  |  Shift cruise"),FLinearColor::White,30,60);
+    if(!Canvas || Pilot->NavigationPanel.IsValid()) return;
+    const float W=Canvas->ClipX,H=Canvas->ClipY;
+    const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
+    const FVector P=Pilot->GetActorLocation(), Up=P.GetSafeNormal(), Target=Pilot->TargetPosition();
+    const FVector TargetUp=Target.GetSafeNormal();
+    const double Angle=FMath::Atan2(FVector::CrossProduct(Up,TargetUp).Size(),FVector::DotProduct(Up,TargetUp));
+    FVector Course=FVector::VectorPlaneProject(TargetUp,Up).GetSafeNormal();
+    FVector East=FVector::CrossProduct(FVector::ZAxisVector,Up).GetSafeNormal();
+    if(East.IsNearlyZero()) East=FVector::YAxisVector;
+    const FVector North=FVector::CrossProduct(Up,East);
+    if(Course.IsNearlyZero()) Course=North;
+    const double Bearing=FMath::Fmod(360.+FMath::RadiansToDegrees(FMath::Atan2(Course.Dot(East),Course.Dot(North))),360.);
+    const double Relative=FMath::RadiansToDegrees(FMath::Atan2(Course.Dot(Pilot->GetActorRightVector()),Course.Dot(Pilot->GetActorForwardVector())));
+    const double Distance=FVector::Dist(P,Target)*.01;
+    DrawRect(Shade,20,18,480,100);
+    DrawText(Pilot->TargetLabel(Pilot->Destination),Cyan,32,26);
+    DrawText(FString::Printf(TEXT("%s   |   %03.0f deg   |   %s %.0f deg"),
+        *(Distance>1000.?FString::Printf(TEXT("%.2f km"),Distance/1000.):FString::Printf(TEXT("%.0f m"),Distance)),
+        Bearing,Relative<0?TEXT("Left"):TEXT("Right"),FMath::Abs(Relative)),White,32,55);
+    DrawText(FString::Printf(TEXT("%s   |   AGL %.1f m   |   Vertical %+.1f m/s"),Pilot->IsFlying()?TEXT("FLIGHT"):TEXT("SURFACE"),
+        Pilot->SurfaceClearance()/100.,Pilot->VerticalSpeed),White,32,83);
+    if(Angle<.1 && Distance>4. && (Target-P).Dot(Pilot->Camera->GetForwardVector())>0.){
+        const FVector Screen=Project(Target+TargetUp*100.);
+        if(Screen.X>16 && Screen.X<W-16 && Screen.Y>16 && Screen.Y<H-16){
+            const float X=Screen.X,Y=Screen.Y;
+            DrawLine(X-8,Y,X,Y-8,Cyan,2);DrawLine(X,Y-8,X+8,Y,Cyan,2);
+            DrawLine(X+8,Y,X,Y+8,Cyan,2);DrawLine(X,Y+8,X-8,Y,Cyan,2);
+        }
+    }
+    int Pad=0;double Offset=0.;
+    if(Pilot->IsFlying() && Pilot->PadGuidance(Pad,Offset)){
+        const double AGL=Pilot->SurfaceClearance()/100.-2.2;
+        const TCHAR* State=Offset>10.?TEXT("Align with marker"):AGL<.2?TEXT("Touchdown  /  E to exit"):
+            Pilot->VerticalSpeed < -5.?TEXT("Hold Alt for precision descent"):TEXT("Aligned  /  Alt + Ctrl to descend");
+        DrawRect(Shade,20,126,480,40);
+        DrawText(FString::Printf(TEXT("PAD %02d   |   Offset %.1f m   |   %s"),Pad,Offset,State),Cyan,32,134);
+    }
     const FString Hint=Pilot->TransitHint();
-    if(!Hint.IsEmpty()) DrawText(Hint,FLinearColor(.42f,.9f,1.f),30,116);
-    const FVector Up = Pilot->GetActorLocation().GetSafeNormal();
-    const double Lat = FMath::RadiansToDegrees(FMath::Asin(Up.Z));
-    const double Lon = FMath::RadiansToDegrees(FMath::Atan2(Up.Y,Up.X));
-    DrawText(FString::Printf(TEXT("LAT  %.2f    LON  %.2f    TERRAIN  %+.1f m"),Lat,Lon,(SurveyTerrain::GroundRadius(Up)-SurveyTerrain::MeanRadius)/100.),FLinearColor::White,30,88);
+    if(!Hint.IsEmpty())DrawText(Hint,Cyan,28,H-105);
+    if(Pilot->NoticeUntil>GetWorld()->GetTimeSeconds()) DrawText(Pilot->Notice,White,28,H-76);
+    DrawText(TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship"),White,28,H-42);
 }

@@ -17,6 +17,20 @@ double Ground(double East,double North)
     return (N.X*SurveyTerrain::GroundRadius(N)-SurveyTerrain::MeanRadius)*.01;
 }
 }
+FVector ASurveyPort::PadPosition(int Index) const
+{
+    Index=FMath::Clamp(Index,0,18);
+    double X=0.,Y=Index==0?0.:(Index==1?-62.:62.),Z=.33;
+    if(Index>=3)
+    {
+        const int I=Index-3,Side=I<8?-1:1;
+        const double E=-145.-317.*((I%8)/4),N=Side*202.;
+        double G=Ground(E,N);
+        for(int A:{-1,1}) for(int B:{-1,1}) G=FMath::Max(G,Ground(E+A*142.,N+B*101.));
+        X=E+((I%4)<2?-69.:69.); Y=N+((I%2)==0?-58.:58.); Z=G+1.4;
+    }
+    return GetActorTransform().TransformPosition(FVector(X,Y,Z)*100.);
+}
 FVector ASurveyPort::RailPoint(int Index)
 {
     const double T=double(Index)/Spans, E=FMath::Lerp(AirportStation,CityStation,T);
@@ -129,7 +143,10 @@ void ASurveyPort::BuildDistricts()
     // Interstellar terminal: three light stands, four satellite concourses with
     // four heavy stands each, connected service aprons and open repair hangars.
     Block(Concrete,0,0,-1,86,192,1.21);
-    for(double Y:{-62.,0.,62.}) Pad(0,Y,54,50,.33);
+    for(int I=0;I<19;++I){
+        const FVector P=GetActorTransform().InverseTransformPosition(PadPosition(I))/100.;
+        Pad(P.X,P.Y,I<3?54.:119.,I<3?50.:77.,P.Z);
+    }
     for(int S:{-1,1}){
         Block(Glass,42,S*62,0,22,77,13);
         Block(Shell,42,S*62,13,29,84,1.2);
@@ -144,7 +161,7 @@ void ASurveyPort::BuildDistricts()
             Block(Shell,E,N,G+17.5,265,31,2.2);
             for(int J:{-1,1}) for(int K:{-1,1}){
                 const double X=E+J*69.,Y=N+K*58.;
-                Pad(X,Y,119,77,G+.8);
+
                 Block(Alloy,X,Y-K*35.,G+4,5.5,18,4);
             }
         }

@@ -154,3 +154,7 @@ for name,(tint,bedding) in palettes.items():
     save(mesh)
     print("ROCK",name,mesh.get_bounds().box_extent)
 print("GEOLOGY_ASSETS_READY")
+
+from runpy import run_path
+from pathlib import Path
+run_path(str(Path(__file__).with_name("RefineSurfaceMaterials.py")))

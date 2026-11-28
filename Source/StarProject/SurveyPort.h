@@ -18,6 +18,7 @@ public:
 
     static constexpr double AirportStation=74., CityStation=15000.;
     static constexpr int Spans=200;
+    FVector PadPosition(int Index) const;
     static FVector RailPoint(int Index);
     FVector StationExit(bool City) const;
     FVector PassengerEye() const;

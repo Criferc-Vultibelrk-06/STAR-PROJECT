@@ -2,27 +2,46 @@
 
 UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的恒星，以及一颗基准半径 1,500 公里的岩石行星，基准球面面积约 2,827 万平方公里。赤道上的子午港（Meridian Port）是出生地。
 
+## 分支分工
+
+当前 `main` 分支主要负责两项工作：
+
+- **飞行互动**包括飞船驾驶、导航、扫描与航点、进近着陆，以及登船和离船。
+- **主城建设**包括城区布局、建筑、材质、城市交通，以及子午港与主城之间的连接。
+
+非主城自然地景与大气由同伴并行开发。涉及野外着陆、穿云进近或城市边界时，双方共同联调。
+
 ## Windows 试玩
 
-从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地最新都会区试玩版入口为 `Build/Metro/Windows/StarProject.exe`。
+从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地导航与探索试玩版入口为 `Build/SurveyFlight/Windows/StarProject.exe`。
 
 | 操作 | 按键 |
 |---|---|
 | 行走、飞行与转向 | WASD、鼠标 |
 | 登船、接地后离船 | E |
+| 打开导航簿、关闭导航簿 | N、Esc |
+| 扫描附近目标、记录当前位置 | R、M |
+| 低速精调（2.5 m/s） | 按住左 Alt，配合方向键 WASD 或升降键 |
+| 手动存档、继续最近存档 | F5、F9 |
 | 在快线站台乘车或召车 | T |
 | 步行跳跃、驾驶上升 | 空格 |
 | 下降、加速 | 左 Ctrl、左 Shift（高空巡航随高度加速） |
 
-人物从子午港的中央停机坪出发。向东步行约 74 米到子午快线站台，出现提示时按 T 乘车。列车沿高架线抵达主城市民广场，单程约 100 秒，到站自动下车，可在对侧站台呼叫列车。南、北停机坪均可降落，飞船接地后按 E 离船。升空后可朝北纬 5°、东经 19° 的山脊飞行，再到南纬 10°、东经 25° 的盆地降落。HUD 首行显示相机离当地地面的高度，TERRAIN 显示地表相对于基准球面的高程。`Preview/index.html` 可以离线打开，是最早的光滑测试球原型。
+人物从子午港的中央停机坪出发。向东步行约 74 米到子午快线站台，出现提示时按 T 乘车。列车沿高架线抵达主城市民广场，单程约 100 秒，到站自动下车，可在对侧站台呼叫列车。南、北停机坪均可降落，飞船接地后按 E 离船。升空后可朝北纬 5°、东经 19° 的山脊飞行，再到南纬 10°、东经 25° 的盆地降落。HUD 显示目标直线距离、相对于真北的方位、相对于机头的转向角、离脚下支撑面的高度和垂直速度。进入目标停机坪 2 km 范围会显示坪号和水平偏差。接近中心后按住左 Alt + 左 Ctrl 缓降，出现 Touchdown 后按 E 离船。
+
+按 N 可以选择市民广场或 19 个停机坪，也可输入十进制经纬度（北、东为正）绘制地表目标。按 R 扫描 1.5 km 内的地物；按 M 记录当前位置，包括飞行高度。在导航簿中选中记录即可重命名或再次导航。
+
+正常游戏每 30 秒自动保存；在导航簿点击 Save and quit 可立即保存并退出，下一次启动自动继续。存档交替写入两个槽位；最近的槽位损坏时尝试另一个。已着陆的位置在读档时重新检查地形和可站立表面。乘快线期间保存会在该班车的目的站继续。`Preview/index.html` 可以离线打开，是最早的光滑测试球原型。
 
 ## 打开工程与构建
 
 1. 安装 Git LFS，克隆仓库并运行 `git lfs pull`，获取关卡和材质。
 2. 准备 Windows 版 UE 5.8.4、Visual Studio 2022 C++ Build Tools、Windows SDK 和 .NET Framework 4.8 SDK。
 3. 在项目目录运行 `.\BuildEditor.ps1 -EngineRoot '你的 UE_5.8 目录'`。用对应的 Unreal Editor 打开根目录的 `StarProject.uproject`，默认关卡为 `/Game/Survey/SurveySystem`。
-4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/Metro"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
+4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/SurveyFlight"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
 5. 在 UE 自动化测试窗口运行 `StarProject` 分组，或启动 Development 游戏时传入 `-ExecCmds="Automation RunTests StarProject." -TestExit="Automation Test Queue Empty"`。
+
+跨进程读档验证可运行 `Tools/TestCheckpointRestart.ps1`。它依次在港口、野外和高空执行保存退出与重新启动，使用独立测试槽位。
 
 ## 场景制作起点
 

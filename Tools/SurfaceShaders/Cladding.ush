@@ -1,0 +1,9 @@
+float3 footprint=max(abs(ddx(P)),abs(ddy(P)));
+float2 st=float2(P.y+.43*P.z,P.x+.21*P.z);
+float2 uv=st/float2(240.,125.);
+float2 w=max(fwidth(uv),.001);
+float2 edges=min(frac(uv),1.-frac(uv));
+float2 seams=(1.-smoothstep(.003,.009+w,edges))*(1.-smoothstep(.06,.35,w));
+float metal=1.-.16*max(seams.x,seams.y);
+float grain=sin(st.x*.21+.18*sin(st.y*.07))*(1.-smoothstep(.2,2.,length(footprint)*.21));
+return Tint*(metal+.035*grain);

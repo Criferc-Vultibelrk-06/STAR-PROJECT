@@ -116,3 +116,7 @@ ed=u.get_editor_subsystem(u.UnrealEditorSubsystem)
 ed.set_level_viewport_camera_info(camera,u.MathLibrary.make_rot_from_xz(u.Vector(150000000,1500000,0)-camera,u.Vector(1,0,0)))
 assert level.save_current_level()
 print("MERIDIAN_PORT_SAVED")
+
+from runpy import run_path
+from pathlib import Path
+run_path(str(Path(__file__).with_name("RefineSurfaceMaterials.py")))
