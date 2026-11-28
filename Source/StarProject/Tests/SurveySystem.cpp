@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../SurveyWorld.h"
+#include "../SurveyTerrain.h"
 #include "Camera/CameraActor.h"
 #include "GameFramework/HUD.h"
 #include "Components/DirectionalLightComponent.h"
@@ -34,10 +35,10 @@ bool FSurveySystemTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Light arrives from photosphere"),FVector::DotProduct(LightDir,ToStar)<-.9999);
     TestTrue(TEXT("Shadow-casting positive light"),Star->Sunlight->Intensity>0 && Star->Sunlight->CastShadows);
     TestTrue(TEXT("Emitting sphere has its own material"),Star->Photosphere->GetMaterial(0)->GetName()==TEXT("M_Photosphere"));
-    Planet->SelectDetail(FVector(25200,0,0));
+    Planet->SelectDetail(FVector(SurveyTerrain::MeanRadius+200,0,0));
     const int Near=Planet->FineCount();
     TestTrue(TEXT("Surface mixes near and far tiles"),Near>0 && Near<96);
-    Planet->SelectDetail(FVector(90000,0,0));
+    Planet->SelectDetail(FVector(SurveyTerrain::MeanRadius*3.,0,0));
     TestEqual(TEXT("Orbit selects all coarse tiles"),Planet->FineCount(),0);
     int FineTriangles=0, FarTriangles=0;
     for(const auto& Tile:Planet->GetTiles())
@@ -74,15 +75,15 @@ bool FSurveySystemTest::RunTest(const FString& Parameters)
     auto Capture=[](const TCHAR* Name) {
         FScreenshotRequest::RequestScreenshot(FString(Name),false,false);
     };
-    Frame(FVector(66000,30000,-16000),FVector::ZeroVector);
+    Frame(FVector(2.64,1.2,-.64)*SurveyTerrain::MeanRadius,FVector::ZeroVector);
     After(.7f,[=,this]{TestEqual(TEXT("Runtime orbital LOD"),Planet->FineCount(),0);Capture(TEXT("SurveyOrbit.png"));});
-    After(.3f,[=]{Frame(-ToStar*73000.,FVector::ZeroVector);});
+    After(.3f,[=]{Frame(-ToStar*(2.92*SurveyTerrain::MeanRadius),FVector::ZeroVector);});
     After(.7f,[=]{Capture(TEXT("SurveyNight.png"));});
     After(.3f,[=]{Frame(Star->GetActorLocation()-ToStar*Star->Radius*3.8,Star->GetActorLocation());});
     After(.7f,[=]{Capture(TEXT("SurveyPhotosphere.png"));});
     After(.3f,[=]{
         const FVector Up=FVector::XAxisVector;
-        Camera->SetActorLocationAndRotation(Up*25280., FRotationMatrix::MakeFromZX(Up,FVector::YAxisVector).Rotator());
+        Camera->SetActorLocationAndRotation(Up*(SurveyTerrain::MeanRadius+280.), FRotationMatrix::MakeFromZX(Up,FVector::YAxisVector).Rotator());
     });
     After(.7f,[=,this]{TestTrue(TEXT("Return to local fine terrain"),Planet->FineCount()>0);Capture(TEXT("SurveyLanding.png"));});
     After(.3f,[=]{PC->SetViewTarget(Previous);PC->GetHUD()->bShowHUD=ShowHUD;Camera->Destroy();});

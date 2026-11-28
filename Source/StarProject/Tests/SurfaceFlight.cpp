@@ -46,21 +46,21 @@ bool FSurfaceFlightTest::RunTest(const FString& Parameters)
     });
     After(1.5f,[=,this] {
         Input(EKeys::LeftControl,false);
-        TestTrue(TEXT("Land on the local surface"),FMath::IsNearlyEqual(Pilot->Altitude(),220.,1.));
+        TestTrue(TEXT("Land on the local surface"),FMath::IsNearlyEqual(Pilot->SurfaceClearance(),220.,1.));
         Input(EKeys::E,true);
     });
     After(.2f,[=,this] {
         Input(EKeys::E,false);
         TestFalse(TEXT("Disembark on foot"),Pilot->IsFlying());
         TestTrue(TEXT("Land away from the launch site"),FVector::Dist(Start,Pilot->GetActorLocation())>1500.);
-        TestTrue(TEXT("Stand at eye height"),FMath::IsNearlyEqual(Pilot->Altitude(),175.,1.));
+        TestTrue(TEXT("Stand at eye height"),FMath::IsNearlyEqual(Pilot->SurfaceClearance(),175.,1.));
         *WalkStart = Pilot->GetActorLocation();
         Input(EKeys::W,true);
     });
     After(.8f,[=,this] {
         Input(EKeys::W,false);
         TestTrue(TEXT("Walk across the landing site"),FVector::Dist(*WalkStart,Pilot->GetActorLocation())>100.);
-        TestTrue(TEXT("Follow the terrain underfoot"),FMath::IsNearlyEqual(Pilot->Altitude(),175.,1.));
+        TestTrue(TEXT("Follow the terrain underfoot"),FMath::IsNearlyEqual(Pilot->SurfaceClearance(),175.,1.));
     });
     return true;
 }

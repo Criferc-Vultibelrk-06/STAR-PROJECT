@@ -78,6 +78,7 @@ void ASurveyPlanet::BuildTerrain()
         TArray<FVector> V,N,FarV,FarN;
         TArray<FLinearColor> C,FarC;
         const int Face=I/(Across*Across), Col=I%Across, Row=(I/Across)%Across;
+        const FVector Origin=SurveyTerrain::Vertex(Face,Col*TileCells+TileCells/2,Row*TileCells+TileCells/2);
         for(int Y=0;Y<=TileCells;++Y)
             for(int X=0;X<=TileCells;++X)
             {
@@ -89,10 +90,11 @@ void ASurveyPlanet::BuildTerrain()
                 FLinearColor Base=FMath::Lerp(FLinearColor(.16f,.075f,.039f),FLinearColor(.34f,.28f,.22f),Elevation);
                 Base=FMath::Lerp(Base,FLinearColor(.088f,.082f,.079f),Slope);
                 const float Band=1.f+.09f*FMath::Sin(Height*.009+Radial.Z*11.);
-                C.Add(Base*Band); V.Add(P); N.Add(Normal);
+                C.Add(Base*Band); V.Add(P-Origin); N.Add(Normal);
             }
         for(int J:SourceIndices) { FarV.Add(V[J]); FarN.Add(N[J]); FarC.Add(C[J]); }
         auto* Tile=Tiles[I].Get();
+        Tile->SetRelativeLocation(Origin);
         Tile->CreateMeshSection_LinearColor(1,FarV,CompactIndices,FarN,{},FarC,{},false);
         Tile->CreateMeshSection_LinearColor(0,V,Fine,N,{},C,{},true);
         Tile->SetMaterial(0,Rock); Tile->SetMaterial(1,Rock);
@@ -145,7 +147,7 @@ int32 ASurveyPlanet::FineCount() const
 
 FVector ASurveyStar::InitialPosition()
 {
-    return FVector(.58,.72,-.38).GetSafeNormal()*2400000.;
+    return FVector(.58,.72,-.38).GetSafeNormal()*(SurveyTerrain::MeanRadius*16.);
 }
 ASurveyStar::ASurveyStar()
 {

@@ -7,6 +7,7 @@
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
+class ASurveyPort;
 
 UCLASS()
 class ASurveyPawn : public APawn
@@ -17,7 +18,11 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
     bool IsFlying() const { return bFlying; }
+    bool IsOnExpress() const { return bRiding; }
+    FString TransitHint() const;
     double Altitude() const;
+    double SurfaceClearance() const;
+    FVector ShipPosition() const { return Ship->GetActorLocation(); }
 private:
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<AActor> Ship;
@@ -25,6 +30,8 @@ private:
     double Pitch = 0;
     double JumpSpeed = 0;
     bool bFlying = false;
+    bool bRiding = false;
+    UPROPERTY() TObjectPtr<ASurveyPort> Port;
 };
 
 UCLASS()
