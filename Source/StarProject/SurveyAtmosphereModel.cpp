@@ -110,4 +110,14 @@ namespace SurveyAtmosphere
     {
         return InteriorPressurePa - Exterior.PressurePa;
     }
+
+    double LockerPressurePa(double InitialPa, double ReservoirPa, double ElapsedSeconds, bool bVenting)
+    {
+        // At fixed temperature, n = PV/(RT). The assumed net molar flow is
+        // S(P_reservoir - P)/(RT), giving an exact exponential for a fixed reservoir.
+        constexpr double FreeVolumeM3 = .72;
+        const double ConductanceM3S = bVenting ? .12 : .06;
+        const double Fraction = -std::expm1(-ConductanceM3S * std::max(0., ElapsedSeconds) / FreeVolumeM3);
+        return InitialPa + (ReservoirPa - InitialPa) * Fraction;
+    }
 }

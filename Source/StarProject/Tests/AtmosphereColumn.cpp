@@ -46,6 +46,17 @@ bool FSurveyAtmosphereColumnTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Cabin above exterior pressure gives positive difference"),
             PressureDifferencePa(Mid.PressurePa + 4000., Mid) > 3999.9);
         TestTrue(TEXT("Vacuum chamber gives negative difference"), PressureDifferencePa(0., Mid) < 0.);
+        const double Outside = Mid.PressurePa;
+        const double Vent6 = LockerPressurePa(LockerSetpointPa, Outside, 6., true);
+        TestTrue(TEXT("One vent time constant leaves 1/e of the original difference"),
+            FMath::IsNearlyEqual((Vent6 - Outside) / (LockerSetpointPa - Outside), FMath::Exp(-1.), 1.e-10));
+        const double Refilled = LockerPressurePa(Vent6, LockerSetpointPa, 12., false);
+        TestTrue(TEXT("Reversing valve preserves pressure and refills without overshoot"),
+            LockerPressurePa(Vent6, LockerSetpointPa, 0., false) == Vent6 &&
+            Refilled > Vent6 && Refilled < LockerSetpointPa);
+        TestTrue(TEXT("Split elapsed intervals recover the same pressure"),
+            FMath::IsNearlyEqual(LockerPressurePa(Vent6, Outside, 9., true),
+                LockerPressurePa(LockerSetpointPa, Outside, 15., true), 1.e-8));
         const FSample Space = Sample(Body, 10. * Radius);
         TestTrue(TEXT("Deep space has no drag or ambient pressure"),
             Space.DensityKgM3 == 0. && Space.PressurePa == 0. && Space.EastWindMS == 0.);

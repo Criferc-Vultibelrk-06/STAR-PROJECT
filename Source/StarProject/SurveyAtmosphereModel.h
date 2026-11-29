@@ -41,4 +41,8 @@ namespace SurveyAtmosphere
     // Exterior vacuum has zero gas fields. Gravity is still defined there.
     FSample Sample(const FPlanet& Planet, double AltitudeM, double LatitudeRad = 0.0);
     double PressureDifferencePa(double InteriorPressurePa, const FSample& Exterior);
+
+    // Isothermal rigid sample locker with a linear flow regulator or exterior vent.
+    constexpr double LockerSetpointPa = 75000.;
+    double LockerPressurePa(double InitialPa, double ReservoirPa, double ElapsedSeconds, bool bVenting);
 }

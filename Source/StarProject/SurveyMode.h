@@ -9,6 +9,7 @@
 
 class UCameraComponent;
 class ASurveyPort;
+class ASurveySettlement;
 
 UCLASS()
 class ASurveyPawn : public APawn
@@ -39,6 +40,7 @@ public:
     bool IsFlying() const { return bFlying; }
     bool IsOnExpress() const { return bRiding; }
     FString TransitHint() const;
+    bool UseSurveyDesk();
     double Altitude() const;
     double SurfaceClearance() const;
     FVector ShipPosition() const { return Ship->GetActorLocation(); }
@@ -59,6 +61,9 @@ private:
     bool bFlying = false;
     bool bRiding = false;
     UPROPERTY() TObjectPtr<ASurveyPort> Port;
+    UPROPERTY() TObjectPtr<ASurveySettlement> Exchange;
+    UPROPERTY() TObjectPtr<ASurveySettlement> Quarry;
+    ASurveySettlement* NearbyDesk() const;
 };
 
 UCLASS()
@@ -67,6 +72,7 @@ class ASurveyHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawAtmosphereInstruments(const ASurveyPawn& Pilot);
 };
 
 UCLASS()
