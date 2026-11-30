@@ -1,4 +1,6 @@
 #include "SurveyMode.h"
+#include "SurveyAtmosphereModel.h"
+#include "SurveySettlement.h"
 #include "SurveyPort.h"
 #include "Engine/Canvas.h"
 #include "Engine/GameViewportClient.h"
@@ -114,6 +116,8 @@ void ASurveyMode::StartPlay()
         GetWorld()->SpawnActor<ASurveyPlanet>();
     if (!TActorIterator<ASurveyStar>(GetWorld()))
         GetWorld()->SpawnActor<ASurveyStar>(ASurveyStar::InitialPosition(), FRotator::ZeroRotator);
+    TActorIterator<ASurveyPort> Ports(GetWorld());
+    if (Ports) ASurveySettlement::InstallSites(GetWorld(), **Ports);
     Super::StartPlay();
 }
 
@@ -141,6 +145,11 @@ void ASurveyPawn::BeginPlay()
     SetActorLocation(Surface(FVector::XAxisVector,EyeHeight+33.));
     TActorIterator<ASurveyPort> Ports(GetWorld());
     if(Ports){ Port=*Ports; AddTickPrerequisiteActor(Port); }
+    for (TActorIterator<ASurveySettlement> Site(GetWorld()); Site; ++Site)
+    {
+        if (Site->IsQuarry()) Quarry = *Site;
+        else Exchange = *Site;
+    }
     Ship = MakeBody(GetWorld());
     Ship->SetActorLocation(Surface(FVector(SurveyTerrain::MeanRadius,775,0),ShipHeight+33.));
     if(Port){
@@ -199,6 +208,9 @@ void ASurveyPawn::Tick(float Dt)
     if(PC->WasInputKeyJustPressed(EKeys::F5) && WriteCheckpoint()) Report(TEXT("Checkpoint saved"));
     if(PC->WasInputKeyJustPressed(EKeys::F9)){if(!ContinueCheckpoint()) Report(TEXT("No valid checkpoint"));return;}
     if(PC->WasInputKeyJustPressed(EKeys::R)) Scan();
+    if(PC->WasInputKeyJustPressed(EKeys::F)) UseSurveyDesk();
+    if (PC->WasInputKeyJustPressed(EKeys::G))
+        if (auto* Desk = NearbyDesk()) Desk->SwitchLockerValve();
     if(PC->WasInputKeyJustPressed(EKeys::M)) MarkPosition(FString::Printf(TEXT("Field mark %d"),Marks.Num()+1),GetActorLocation(),TEXT(""));
     const float RealDt=Dt;
     Dt = FMath::Min(Dt,.05f);
@@ -276,7 +288,8 @@ void ASurveyPawn::Tick(float Dt)
     if (!bFlying)
     {
         if (PC->WasInputKeyJustPressed(EKeys::SpaceBar) && Grounded) JumpSpeed = 450.;
-        JumpSpeed -= 980.*Dt;
+        const double HeightM = (P.Size() - SurveyTerrain::MeanRadius) * .01;
+        JumpSpeed -= 100. * SurveyAtmosphere::GravityAtAltitude(SurveyAtmosphere::GetPlanet(0), HeightM) * Dt;
         P += Up*JumpSpeed*Dt;
     }
     P=SweepRock(GetWorld(),MoveStart,P,bFlying);
@@ -300,6 +313,24 @@ void ASurveyPawn::Tick(float Dt)
         Ship->SetActorLocationAndRotation(P,GetActorRotation());
     }
 }
+ASurveySettlement* ASurveyPawn::NearbyDesk() const
+{
+    if (bFlying || bRiding) return nullptr;
+    const FVector P = GetActorLocation();
+    for (ASurveySettlement* Site : {Exchange.Get(), Quarry.Get()})
+        if (Site && FVector::DistSquared(P, Site->ServicePoint()) <= FMath::Square(220.)) return Site;
+    return nullptr;
+}
+
+bool ASurveyPawn::UseSurveyDesk()
+{
+    const auto* Desk = NearbyDesk();
+    if (!Desk || !Quarry) return false;
+    if (Desk->IsQuarry())
+        return MarkPosition(TEXT("Core 04 / columnar basalt"), Desk->ServicePoint(), TEXT("Quarry core record"));
+    return MarkPosition(TEXT("Quarry 04 / sample counter"), Quarry->ServicePoint(), TEXT("Exchange dispatch"));
+}
+
 FString ASurveyPawn::TransitHint() const
 {
     if(!Port || bFlying) return {};
@@ -313,12 +344,28 @@ FString ASurveyPawn::TransitHint() const
     if(Interior!=INDEX_NONE && Port->Stops()[Interior].Network.ToString().StartsWith(TEXT("Metro")))
         return Port->MetroBoard(Interior);
     if(Interior!=INDEX_NONE)return FString::Printf(TEXT("%s   |   F  Destinations"),*Port->Stops()[Interior].Label);
+    if (const auto* Desk = NearbyDesk())
+    {
+        const auto Exterior = SurveyAtmosphere::Sample(SurveyAtmosphere::GetPlanet(0),
+            (P.Size()-SurveyTerrain::MeanRadius)*.01, FMath::Asin(P.GetSafeNormal().Z));
+        const double Inside = Desk->LockerPressure();
+        return FString::Printf(TEXT("%s   |   G  %s   |   Locker %.1f kPa   Outside %.1f   Delta %+.1f kPa"),
+            Desk->IsQuarry() ? TEXT("F  Log basalt core") : TEXT("F  Chart quarry route"),
+            Desk->IsVenting() ? TEXT("Pressurize") : TEXT("Vent"),
+            Inside*.001, Exterior.PressurePa*.001, SurveyAtmosphere::PressureDifferencePa(Inside, Exterior)*.001);
+    }
     const int Stop=Port->NearbyStation(P);
     if(Stop!=INDEX_NONE)
     {
         if(Port->IsMoving()) return TEXT("MERIDIAN EXPRESS  |  Train in service");
         return Stop==int(Port->CityBound()) ? TEXT("MERIDIAN EXPRESS  |  T to board") : TEXT("MERIDIAN EXPRESS  |  T to call train");
     }
+    if (Exchange && FVector::DistSquared(P, Exchange->ServicePoint()) < FMath::Square(8500.))
+        return FString::Printf(TEXT("Geological exchange  |  %.0f m to survey desk"),
+            FVector::Dist(P, Exchange->ServicePoint()) * .01);
+    if (Quarry && FVector::DistSquared(P, Quarry->ServicePoint()) < FMath::Square(8500.))
+        return FString::Printf(TEXT("Quarry 04  |  %.0f m to sample counter"),
+            FVector::Dist(P, Quarry->ServicePoint()) * .01);
     double Metres=0.;
     const int Closest=Port->ClosestTerminal(P,Metres);
     if(Closest!=INDEX_NONE){
@@ -329,6 +376,8 @@ FString ASurveyPawn::TransitHint() const
         return FString::Printf(TEXT("%s   |   %.0f m   |   %s %.0f deg"),*Port->Stops()[Closest].Label,Metres,
             Turn<0?TEXT("Left"):TEXT("Right"),FMath::Abs(Turn));
     }
+    const double Distance=FVector::Dist(P,Port->StationExit(false))/100.;
+    if(Distance<120.) return FString::Printf(TEXT("City express platform  |  %.0f m east of apron entrance ahead"),Distance);
     return {};
 }
 void ASurveyHUD::DrawHUD()
@@ -337,6 +386,7 @@ void ASurveyHUD::DrawHUD()
     const auto* Pilot = Cast<ASurveyPawn>(GetOwningPawn());
     if (!Pilot) return;
     if(!Canvas || Pilot->NavigationPanel.IsValid()) return;
+    DrawAtmosphereInstruments(*Pilot);
     const float W=Canvas->ClipX,H=Canvas->ClipY;
     const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
     const FVector P=Pilot->GetActorLocation(), Up=P.GetSafeNormal(), Target=Pilot->TargetPosition();
@@ -396,5 +446,5 @@ void ASurveyHUD::DrawHUD()
     const FString Hint=Pilot->TransitHint();
     if(!Hint.IsEmpty())DrawText(Hint,Cyan,28,H-105);
     if(Pilot->NoticeUntil>GetWorld()->GetTimeSeconds()) DrawText(Pilot->Notice,White,28,H-76);
-    DrawText(TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship   F10 Developer"),White,28,H-42);
+    DrawText(TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship   V Atmosphere   F10 Developer"),White,28,H-42);
 }

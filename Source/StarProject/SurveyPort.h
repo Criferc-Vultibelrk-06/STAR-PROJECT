@@ -37,6 +37,11 @@ public:
     int NearbyInteriorStop(FVector World) const;
     int ClosestTerminal(FVector World,double& Metres) const;
     FVector StopEye(int Index) const;
+    int CivicStreetStop() const {
+        return InteriorStops.IndexOfByPredicate([](const FInteriorStop& Stop){
+            return Stop.Network == TEXT("HubLift") && Stop.Label == TEXT("Civic street entrance");
+        });
+    }
     TArray<FVector> MetroPath(int From,int To) const;
     int RequestMetro(int Stop);
     static const TCHAR* LineTitle(int Index);

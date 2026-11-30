@@ -2,18 +2,12 @@
 
 UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的恒星，以及一颗基准半径 1,500 公里的岩石行星，基准球面面积约 2,827 万平方公里。赤道上的子午港（Meridian Port）是出生地。
 
-## 分支分工
-
-当前 `main` 分支主要负责两项工作：
-
-- **飞行互动**包括飞船驾驶、导航、扫描与航点、进近着陆，以及登船和离船。
-- **主城建设**包括城区布局、建筑、材质、城市交通，以及子午港与主城之间的连接。
-
-非主城自然地景与大气由同伴并行开发。涉及野外着陆、穿云进近或城市边界时，双方共同联调。
 
 ## Windows 试玩
 
-从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地主城室内试玩版入口为 `Build/MeridianArrival/Windows/StarProject.exe`。
+本轮的行星参数、大气模型、城市制作流程与后续里程碑见[四行星星系制作方案](Docs/FourPlanetSystem.md)。在游戏中按住 **V** 可查看当前位置的大气数据。
+
+从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地主城室内试玩版入口为 `Build/MeridianIntegrated/Windows/StarProject.exe`。
 
 | 操作 | 按键 |
 |---|---|
@@ -26,6 +20,9 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 | 在快线或城铁站台乘车或召车 | T |
 | 在室内交通终端选择电梯楼层或城铁目的地 | F |
 | 打开开发者菜单 | F10，Esc 或 F10 关闭 |
+| 查看环境仪表 | 按住 V |
+| 地质交易所领取矿点坐标、岩芯场登记样品 | 步行到柜台前按 F |
+| 岩芯柜放气、重新加压 | 在同一柜台旁按 G，再按一次切换 |
 | 步行跳跃、驾驶上升 | 空格 |
 | 下降、加速 | 左 Ctrl、左 Shift（高空巡航随高度加速） |
 
@@ -38,6 +35,8 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 总站换乘厅设有线路图。前往医疗区选择 L02 / W1，站牌两面均显示目的地和列车状态。到西站后，沿绿色嵌条和发光十字进入医疗门厅。
 
 按 N 可以选择市民广场或 12 个机库，也可输入十进制经纬度（北、东为正）绘制地表目标。按 R 扫描 1.5 km 内的地物；按 M 记录当前位置，包括飞行高度。在导航簿中选中记录即可重命名或再次导航。
+
+到市民广场下车后，乘枢纽电梯到 Civic street entrance，从街面出口向东约 30 m、向北约 32 m 可找到 **Geological Exchange**。步行到柜台前按 F，导航簿会选中约 6.3 km 外的 **Quarry 04**。抵达岩芯场后离船，在样品柜台按 F 可登记柱状玄武岩。环境仪表的海拔以基准球面为零，着陆 HUD 的 AGL 以脚下支撑面为零。
 
 正常游戏每 30 秒自动保存；在导航簿点击 Save and quit 可立即保存并退出，下一次启动自动继续。存档交替写入两个槽位；最近的槽位损坏时尝试另一个。已着陆的位置在读档时重新检查地形和可站立表面。乘快线期间保存会在该班车的目的站继续。`Preview/index.html` 可以离线打开，是最早的光滑测试球原型。
 
@@ -60,7 +59,7 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 1. 安装 Git LFS，克隆仓库并运行 `git lfs pull`，获取关卡和材质。
 2. 准备 Windows 版 UE 5.8.4、Visual Studio 2022 C++ Build Tools、Windows SDK 和 .NET Framework 4.8 SDK。
 3. 在项目目录运行 `.\BuildEditor.ps1 -EngineRoot '你的 UE_5.8 目录'`。用对应的 Unreal Editor 打开根目录的 `StarProject.uproject`，默认关卡为 `/Game/Survey/SurveySystem`。
-4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/MeridianArrival"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
+4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/MeridianIntegrated"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
 5. 在 UE 自动化测试窗口运行 `StarProject` 分组，或启动 Development 游戏时传入 `-ExecCmds="Automation RunTests StarProject." -TestExit="Automation Test Queue Empty"`。
 
 跨进程读档验证可运行 `Tools/TestCheckpointRestart.ps1`。它依次在港口、野外和高空执行保存退出与重新启动，使用独立测试槽位。
@@ -78,6 +77,10 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 ## 更新0.4.0
 
 在原有基础上扩充该行星（#1）半径至约1500km，主城区白模面积约54km^2。空港扩大并远离主城区约15.04km。
+
+## 更新0.5.0
+
+优化行星主城材质，添加简易导航系统以及存档功能
 
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨

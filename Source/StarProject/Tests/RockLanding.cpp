@@ -40,7 +40,8 @@ bool FRockLanding::RunTest(const FString&)
         Key(EKeys::SpaceBar,true);
     });
     After(.2,[=,this]{Key(EKeys::SpaceBar,false);TestTrue(TEXT("Jump from a slab"),Pawn->GetActorLocation().Size()>Surface.Size()+200.);});
-    After(1.,[=]{Key(EKeys::W,true);});
+    // The 4.5 m/s launch takes about 4.25 s to return under Meridian's 2.12 m/s² gravity.
+    After(4.5,[=,this]{TestTrue(TEXT("Landed back on the slab"), Pawn->SurfaceClearance()<185.); Key(EKeys::W,true);});
     After(.45,[=,this]{Key(EKeys::W,false);TestTrue(TEXT("Walk on the slab"),FVector::VectorPlaneProject(Pawn->GetActorLocation()-Surface,Up).Size()>90.);});
     After(.1,[=]{Pawn->SetActorLocation(Pawn->ShipPosition());Key(EKeys::E,true);});
     After(.15,[=,this]{Key(EKeys::E,false);TestTrue(TEXT("Board for slab approach"),Pawn->IsFlying());Pawn->SetActorLocation(Surface+Up*700.);Key(EKeys::LeftControl,true);});

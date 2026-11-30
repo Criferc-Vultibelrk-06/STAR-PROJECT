@@ -1,4 +1,4 @@
-﻿param([string]$Game=(Join-Path $PSScriptRoot '../Build/CityInteriorDev/Windows/StarProject.exe'))
+param([string]$Game=(Join-Path $PSScriptRoot '../Build/MeridianIntegrated/Windows/StarProject.exe'))
 $ErrorActionPreference='Stop'
 $gamePath=(Resolve-Path $Game).Path
 $logDir=(Resolve-Path "$PSScriptRoot/../Build").Path

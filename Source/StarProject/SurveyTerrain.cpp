@@ -3,7 +3,7 @@
 namespace
 {
 struct FFace { FVector N, U, V; };
-const FFace Faces[] = {
+const FFace TerrainFaces[] = {
     {{1,0,0},{0,1,0},{0,0,1}}, {{-1,0,0},{0,-1,0},{0,0,1}},
     {{0,1,0},{-1,0,0},{0,0,1}}, {{0,-1,0},{1,0,0},{0,0,1}},
     {{0,0,1},{1,0,0},{0,1,0}}, {{0,0,-1},{1,0,0},{0,-1,0}}
@@ -62,7 +62,7 @@ double SmoothRadius(const FVector& N)
 
 FVector SurveyTerrain::Vertex(int Face, int X, int Y)
 {
-    const FFace& F = Faces[Face];
+    const FFace& F = TerrainFaces[Face];
     const FVector N = (F.N + F.U*AxisCoord(X) + F.V*AxisCoord(Y)).GetSafeNormal();
     return N*SmoothRadius(N);
 }
@@ -72,8 +72,8 @@ double SurveyTerrain::GroundRadius(const FVector& Direction)
     const FVector N = Direction.GetSafeNormal();
     int Face = 0;
     for (int I=1; I<6; ++I)
-        if (FVector::DotProduct(N,Faces[I].N)>FVector::DotProduct(N,Faces[Face].N)) Face=I;
-    const FFace& F = Faces[Face];
+        if (FVector::DotProduct(N,TerrainFaces[I].N)>FVector::DotProduct(N,TerrainFaces[Face].N)) Face=I;
+    const FFace& F = TerrainFaces[Face];
     const FVector Cube = N/FVector::DotProduct(N,F.N);
     const double U = GridPosition(FVector::DotProduct(Cube,F.U));
     const double V = GridPosition(FVector::DotProduct(Cube,F.V));

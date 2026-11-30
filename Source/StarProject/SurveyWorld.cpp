@@ -1,8 +1,12 @@
 #include "SurveyWorld.h"
+#include "SurveyAtmosphereModel.h"
 #include "SurveyTerrain.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -41,6 +45,9 @@ TArray<int32> CoarseIndices()
 ASurveyPlanet::ASurveyPlanet()
 {
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("PlanetOrigin")));
+    Atmosphere=CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SurveyAtmosphere"));
+    Atmosphere->SetupAttachment(RootComponent);
+    Atmosphere->TransformMode=ESkyAtmosphereTransformMode::PlanetCenterAtComponentTransform;
     PrimaryActorTick.bCanEverTick=true;
     PrimaryActorTick.TickInterval=.1f;
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Game/Survey/M_Regolith"));
@@ -53,6 +60,41 @@ ASurveyPlanet::ASurveyPlanet()
         Tile->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Ignore);
         Tiles.Add(Tile);
     }
+}
+void ASurveyPlanet::ConfigureAtmosphere()
+{
+    const auto& Planet = SurveyAtmosphere::GetPlanet(0);
+    // The native renderer uses one spherical density profile. Sample at the
+    // latitude whose sin² is the area mean, and put its floor below the basins.
+    constexpr double BasinAllowanceKm = 2.;
+    const double RepresentativeLatitude = FMath::Asin(1. / FMath::Sqrt(3.));
+    const auto Surface = SurveyAtmosphere::Sample(Planet, 0., RepresentativeLatitude);
+    const double ScaleKm = Surface.ScaleHeightM / 1000.;
+    const double ReferenceDensity = Surface.PressurePa / (1.380649e-23 * Surface.TemperatureK);
+    const auto& Gas = Planet.Gas;
+    // n-based molecular cross sections at 525.07 nm, in 10^-31 m².
+    // Jordan et al., Atmos. Meas. Tech. 12 (2019), Table 1, doi:10.5194/amt-12-1277-2019.
+    const double Sigma = 1.e-31 * (5.60 * Gas.Nitrogen + 4.93 * Gas.Oxygen
+        + 14.1 * Gas.CarbonDioxide + 4.82 * Gas.Argon);
+    const double Beta = ReferenceDensity * Sigma * 1000. * FMath::Exp(BasinAllowanceKm / ScaleKm);
+    auto Rayleigh = [Beta](double WavelengthNm) { return float(Beta * FMath::Pow(525.07/WavelengthNm, 4.)); };
+    Atmosphere->SetBottomRadius(SurveyTerrain::MeanRadius / 100000. - BasinAllowanceKm);
+    Atmosphere->SetAtmosphereHeight(8. * ScaleKm + BasinAllowanceKm);
+    Atmosphere->SetRayleighExponentialDistribution(ScaleKm);
+    Atmosphere->SetRayleighScattering(FLinearColor(Rayleigh(680.), Rayleigh(550.), Rayleigh(440.)));
+    Atmosphere->SetRayleighScatteringScale(1.f);
+    // Dust height and single-scattering albedo are authored aerosol properties.
+    const double DustHeightKm = .12 * ScaleKm;
+    const double DustExtinction = FMath::Max(0.f,DustOpticalDepth) / DustHeightKm
+        * FMath::Exp(BasinAllowanceKm / DustHeightKm);
+    Atmosphere->SetMieExponentialDistribution(DustHeightKm);
+    Atmosphere->SetMieScattering(FLinearColor(.98f, .95f, .87f));
+    Atmosphere->SetMieScatteringScale(.93 * DustExtinction);
+    Atmosphere->SetMieAbsorption(FLinearColor(.65f, 1.f, 1.7f));
+    Atmosphere->SetMieAbsorptionScale(.07 * DustExtinction);
+    Atmosphere->SetMieAnisotropy(.76f);
+    Atmosphere->SetOtherAbsorptionScale(0.f); // No prescribed ozone layer.
+    Atmosphere->SetGroundAlbedo(FColor(111, 91, 76));
 }
 void ASurveyPlanet::BuildTerrain()
 {
@@ -104,11 +146,13 @@ void ASurveyPlanet::BuildTerrain()
 void ASurveyPlanet::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
+    ConfigureAtmosphere();
     BuildTerrain();
 }
 void ASurveyPlanet::BeginPlay()
 {
     Super::BeginPlay();
+    ConfigureAtmosphere(); // Also update previously saved levels in cooked games.
     for (const auto& Tile : Tiles) Tile->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Ignore);
     BuildTerrain();
     SelectDetail(FVector(SurveyTerrain::MeanRadius,0,0));
@@ -152,6 +196,16 @@ FVector ASurveyStar::InitialPosition()
 ASurveyStar::ASurveyStar()
 {
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("StarCenter")));
+    DistantStars=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("DistantStars"));
+    DistantStars->SetupAttachment(RootComponent);
+    DistantStars->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    DistantStars->SetCastShadow(false);
+    DistantStars->SetVisibleInRayTracing(false);
+    DistantStars->bUseAsOccluder=false;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Backdrop(TEXT("/Game/Survey/M_DeepSky"));
+    LegacySkyMaterial=Backdrop.Object;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Starlight(TEXT("/Engine/EngineMaterials/EmissiveMeshMaterial"));
+    DistantStars->SetMaterial(0,Starlight.Object);
     Photosphere=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Photosphere"));
     Photosphere->SetupAttachment(RootComponent);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere"));
@@ -164,8 +218,50 @@ ASurveyStar::ASurveyStar()
     Sunlight->SetupAttachment(RootComponent);
     Sunlight->SetMobility(EComponentMobility::Movable);
     Sunlight->SetLightColor(FLinearColor(1.f,.90f,.78f));
+    Sunlight->SetAtmosphereSunLight(true);
+    Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black); // The photosphere already supplies the visible disk.
+    Sunlight->bPerPixelAtmosphereTransmittance=true;
     Sunlight->DynamicShadowDistanceMovableLight=85000.f;
     Sunlight->DynamicShadowCascades=4;
+}
+
+void ASurveyStar::BeginPlay()
+{
+    Super::BeginPlay();
+    // The legacy opaque "Is Sky" sphere suppresses the native scattering pass.
+    // Only retire that specific material. Sparse emissive stars leave empty
+    // pixels for the renderer and are attenuated along with other distant bodies.
+    for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+    {
+        auto* Mesh=It->GetStaticMeshComponent();
+        if (LegacySkyMaterial && Mesh->GetMaterial(0)==LegacySkyMaterial)
+            Mesh->SetVisibility(false);
+    }
+    FRandomStream Stream(743219);
+    TArray<FVector> Vertices;
+    TArray<int32> Indices;
+    constexpr int32 Count=5200;
+    Vertices.Reserve(Count*3);
+    Indices.Reserve(Count*3);
+    for (int32 I=0; I<Count; ++I)
+    {
+        const FVector Direction=Stream.VRand();
+        FVector Tangent,Unused;
+        Direction.FindBestAxisVectors(Tangent,Unused);
+        const FVector Bitangent=FVector::CrossProduct(Direction,Tangent);
+        const double Size=.00036 + .00135*FMath::Pow(Stream.FRand(),4.f);
+        const FVector Center=Direction*1000.;
+        Vertices.Add(Center+Tangent*(Size*1000.));
+        Vertices.Add(Center+(-.5*Tangent+.8660254*Bitangent)*(Size*1000.));
+        Vertices.Add(Center+(-.5*Tangent-.8660254*Bitangent)*(Size*1000.));
+        Indices.Append({3*I,3*I+1,3*I+2});
+    }
+    DistantStars->SetAbsolute(true,true,true);
+    DistantStars->SetWorldLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
+    DistantStars->SetWorldScale3D(FVector(5.e8)); // Celestial sphere radius 5 million km.
+    DistantStars->CreateMeshSection_LinearColor(0,Vertices,Indices,{},{},{},{},false);
+    Sunlight->SetAtmosphereSunLight(true);
+    Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black);
 }
 void ASurveyStar::OnConstruction(const FTransform& Transform)
 {

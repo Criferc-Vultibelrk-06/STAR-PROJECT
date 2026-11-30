@@ -7,7 +7,7 @@
 
 namespace
 {
-constexpr double C=ASurveyPort::CityStation;
+constexpr double CityStationEast=ASurveyPort::CityStation;
 double Grade(double X,double Y)
 {
     const FVector N=FVector(SurveyTerrain::MeanRadius,X*100,Y*100).GetSafeNormal();
@@ -16,7 +16,7 @@ double Grade(double X,double Y)
 // The drawing's horizontal axis points to starboard on approach; its vertical axis points inland.
 FVector CityPoint(FVector P)
 {
-    return {C+P.Y-78.,78.+(P.X-C),P.Z};
+    return {CityStationEast+P.Y-78.,78.+(P.X-CityStationEast),P.Z};
 }
 double PlanGrade(double X,double Y)
 {
@@ -26,8 +26,8 @@ double PlanGrade(double X,double Y)
 double DeckDatum()
 {
     static const double Datum=[] {
-        double Z=Grade(C,78.)+48.;
-        for(double X=C-1700.;X<=C+1100.;X+=50.)
+        double Z=Grade(CityStationEast,78.)+48.;
+        for(double X=CityStationEast-1700.;X<=CityStationEast+1100.;X+=50.)
             for(double Y=-400.;Y<=1030.;Y+=50.)Z=FMath::Max(Z,PlanGrade(X,Y)+3.);
         return Z+ASurveyPort::PodiumRise;
     }();
@@ -82,11 +82,11 @@ FVector ASurveyPort::StopEye(int Index) const
 }
 static TArray<FVector> Alignment(FVector A,FVector B)
 {
-    bool Reverse=FMath::Abs(A.X-C)>FMath::Abs(B.X-C);
+    bool Reverse=FMath::Abs(A.X-CityStationEast)>FMath::Abs(B.X-CityStationEast);
     if(Reverse)Swap(A,B);
     const double Side=FMath::Sign(B.X-A.X);
     TArray<FVector> Path={A,A+FVector(55.*Side,0,0)};
-    const bool WestLocal=FMath::Abs(B.X-C)<2500.;
+    const bool WestLocal=FMath::Abs(B.X-CityStationEast)<2500.;
     // Customs lines fan out clear of the central campus before entering the outer districts.
     const FVector EndLead=B-FVector(60.*Side,0,0);
     const FVector Start=Path.Last();
@@ -116,12 +116,12 @@ double ASurveyPort::MetroRoofLimit(double East,double North)
 {
     static const TArray<TArray<FVector>> Routes=[]{
         TArray<TArray<FVector>> Result;
-        const double Main=DeckDatum(),Pitch=(Grade(C,78.)+HubRoof-Main)/9.;
+        const double Main=DeckDatum(),Pitch=(Grade(CityStationEast,78.)+HubRoof-Main)/9.;
         for(int Line=0;Line<5;++Line){
             const int S=Line<=2?-1:1;
-            const double X=C+S*3920.,Y=(Line==1 || Line==3)?2050.:-2050.;
-            FVector End=Line==0?FVector(C-1500.,260.,Main-24.):FVector(X,Y,PlanGrade(X,Y)+1.5);
-            Result.Add(Alignment({C+S*31.,78.,Main+Pitch*(Line+1)},End));
+            const double X=CityStationEast+S*3920.,Y=(Line==1 || Line==3)?2050.:-2050.;
+            FVector End=Line==0?FVector(CityStationEast-1500.,260.,Main-24.):FVector(X,Y,PlanGrade(X,Y)+1.5);
+            Result.Add(Alignment({CityStationEast+S*31.,78.,Main+Pitch*(Line+1)},End));
         }
         return Result;
     }();
@@ -139,7 +139,7 @@ double ASurveyPort::MetroRoofLimit(double East,double North)
 bool ASurveyPort::InteriorParcel(double East,double North)
 {
     const FVector Plan=CityPoint({East,North,0});
-    const double X=Plan.X-C,Y=Plan.Y;
+    const double X=Plan.X-CityStationEast,Y=Plan.Y;
     // Expand occupied footprints and outdoor ramp landings by the parcel half-width.
     auto Overlaps=[&](double L,double R,double B,double T){
         return X+100.>=L && X-100.<=R && Y+100.>=B && Y-100.<=T;
@@ -278,7 +278,7 @@ void ASurveyPort::BuildInteriors()
         Box("Terrazzo",P-FVector(0,0,.25),{W,D,.5});
         // Extend exterior skirts into the terrain beneath elevated pedestrian decks.
         const double Base=Ground(P.X,P.Y);
-        if(H>90. && P.Z>Base+2. && P.X!=C){
+        if(H>90. && P.Z>Base+2. && P.X!=CityStationEast){
             double Bottom=Base;
             for(int SX:{-1,1})for(int SY:{-1,1})Bottom=FMath::Min(Bottom,Ground(P.X+SX*W*.5,P.Y+SY*D*.5));
             const double Depth=P.Z-Bottom+2.;
@@ -338,14 +338,14 @@ void ASurveyPort::BuildInteriors()
         }
     };
     const FVector Airport=RailPoint(0),City=RailPoint(Spans);
-    const double G=Grade(C,78.);
+    const double G=Grade(CityStationEast,78.);
     const double Main=DeckDatum();
     const double LobbyPitch=(G+HubRoof-Main)/9.;
-    const FVector Hub(C,78.,Main);
+    const FVector Hub(CityStationEast,78.,Main);
     // The observation roof supports the beacon above all occupied floors.
     const double HubHeight=G+HubRoof-Main;
     // Lift transfer from the retained lower lobby to the observation and train floors.
-    const FVector Low(C,78.,City.Z+17.);
+    const FVector Low(CityStationEast,78.,City.Z+17.);
     Shell(Low,140.,116.,Main-Low.Z,0,false);
     const FVector HX(70,0,0),HY(0,58,0);
     for(int SX:{-1,1})for(int SY:{-1,1}){
@@ -397,9 +397,9 @@ void ASurveyPort::BuildInteriors()
     // Suspended arrivals concourse joins the station rear portal to the central lift.
     CityMode(false);
     const double Arrival=City.Z-.30;
-    Bridge({C,City.Y+72.,Arrival},{C,48.,Arrival},10.);
-    Shell({C,70.,Arrival},32.,44.,13.,4|8,true);
-    const FVector Map(C-7.,84.,Arrival);
+    Bridge({CityStationEast,City.Y+72.,Arrival},{CityStationEast,48.,Arrival},10.);
+    Shell({CityStationEast,70.,Arrival},32.,44.,13.,4|8,true);
+    const FVector Map(CityStationEast-7.,84.,Arrival);
     Box("Asphalt",Map+FVector(0,0,2.5),{12.,.22,4.7});
     for(int S:{-1,1})Box("Steel",Map+FVector(S*5.95,-.04,2.5),{.12,.26,4.85});
     Box("IceLight",Map+FVector(0,-.13,4.81),{11.8,.05,.07});
@@ -410,17 +410,17 @@ void ASurveyPort::BuildInteriors()
         Box("IceLight",Map+FVector(3.25,-.15,Z),{.15,.055,.15});
     }
     for(int S:{-1,1})for(int K=-4;K<=4;++K){
-        Box("Steel",{C+S*15.84,70.+K*4.,Arrival+5.8},{.25,.13,11.6});
-        Box("Enamel",{C+S*15.80,70.+K*4.,Arrival+.86},{.32,3.88,.16});
+        Box("Steel",{CityStationEast+S*15.84,70.+K*4.,Arrival+5.8},{.25,.13,11.6});
+        Box("Enamel",{CityStationEast+S*15.80,70.+K*4.,Arrival+.86},{.32,3.88,.16});
     }
-    Bridge({C,92.,Arrival},{C,110.,Arrival},10.);
-    Shell({C,117.,Arrival},18.,14.,9.,4,true);
-    const double Street=Grade(C,117.)+.6;
-    Shell({C,117.,Street},18.,14.,9.,8,true);
-    Bridge({C,124.,Street},{C,133.,Grade(C,133.)+.05},6.);
-    Stop(TEXT("Civic street entrance"),"HubLift",{C,117.,Street});
+    Bridge({CityStationEast,92.,Arrival},{CityStationEast,110.,Arrival},10.);
+    Shell({CityStationEast,117.,Arrival},18.,14.,9.,4,true);
+    const double Street=Grade(CityStationEast,117.)+.6;
+    Shell({CityStationEast,117.,Street},18.,14.,9.,8,true);
+    Bridge({CityStationEast,124.,Street},{CityStationEast,133.,Grade(CityStationEast,133.)+.05},6.);
+    Stop(TEXT("Civic street entrance"),"HubLift",{CityStationEast,117.,Street});
     for(int Side:{-1,1}){
-        const double E=C+Side*14.5;
+        const double E=CityStationEast+Side*14.5;
         const double Base=Grade(E,70.)-1.;
         Box("Concrete",{E,70.,(Base+Arrival)*.5},{3.,25.,Arrival-Base});
         Box("Alloy",{E,70.,Arrival-.85},{4.,47.,1.5});
@@ -431,7 +431,7 @@ void ASurveyPort::BuildInteriors()
         for(int I=-3;I<=3;++I)Box("Steel",Hub+FVector(I*20.,Side*58.12,HubHeight*.5),{.29,.26,HubHeight});
         for(int I=-2;I<=2;++I)Box("Steel",Hub+FVector(Side*70.12,I*22.+11.,HubHeight*.5),{.27,.30,HubHeight});
     }
-    const FVector HubGround(C+7.,81.,City.Z-.30);
+    const FVector HubGround(CityStationEast+7.,81.,City.Z-.30);
     CityMode(false);
     Stop(TEXT("Civic station / lobby"),"HubLift",HubGround);
     CityMode(true);
@@ -457,7 +457,7 @@ void ASurveyPort::BuildInteriors()
     CityMode(true);
     // West station and its two glass pedestrian links.
     const double WestDeck=Main-24.;
-    const FVector West(C-1500.,260.,WestDeck);
+    const FVector West(CityStationEast-1500.,260.,WestDeck);
     Shell(West,90.,60.,115.,14,true);
     FVector Shops=West+FVector(0,270.,0),Clinic=West-FVector(0,210.,0);
     Shell(Shops,240.,180.,146.,4,true);Shell(Clinic,150.,110.,110.,8,true);
@@ -516,7 +516,7 @@ void ASurveyPort::BuildInteriors()
     constexpr int Floors=72;
     constexpr double W=170.,D=520.,Pitch=6.;
     for(int Tower=0;Tower<2;++Tower){
-        FVector P(C-1170.+Tower*230.,740.,WestDeck);
+        FVector P(CityStationEast-1170.+Tower*230.,740.,WestDeck);
         Shell(P,W,D,Floors*Pitch,0,true);
         const FVector End(P.X,P.Y-D*.5,WestDeck+12.);
         const FVector Origin(Shops.X+120.,Shops.Y,WestDeck+12.);
@@ -579,7 +579,7 @@ void ASurveyPort::BuildInteriors()
             }
         }
     };
-    const FVector Trade(C+580.,78.,Main);
+    const FVector Trade(CityStationEast+580.,78.,Main);
     Dome(Trade,210.,165.,1|16);
     Bridge(Hub+FVector(70.,0,0),Trade-FVector(210.,0,0));
     const FVector Event1=Trade+FVector(-105.,-405.,0),Event2=Trade+FVector(105.,-405.,0);
@@ -653,7 +653,7 @@ void ASurveyPort::BuildInteriors()
         const int S=Westbound?-1:1;
         const FName Network(*FString::Printf(TEXT("Metro%d"),Line));
         const double LevelZ=Main+LobbyPitch*(Line+1);
-        FVector A(C+S*31.,78.,LevelZ);
+        FVector A(CityStationEast+S*31.,78.,LevelZ);
         Stop(FString::Printf(TEXT("City rail interchange / %d"),Line+1),"HubLift",A+FVector(0,13,0));
         Platform(A,Line);
         Stop(TEXT("Civic Central"),Network,A+FVector(0,4,0));
@@ -661,7 +661,7 @@ void ASurveyPort::BuildInteriors()
         FString Label;
         if(Line==0){B=West;Label=TEXT("West district / neighbourhood station");}
         else{
-            double E=C+S*3920.,N=(Line==1 || Line==3)?2050.:-2050.;
+            double E=CityStationEast+S*3920.,N=(Line==1 || Line==3)?2050.:-2050.;
             B=FVector(E,N,PlanGrade(E,N)+1.5);
             Shell(B,72.,54.,103.,3,true);
             const FVector Door=B+FVector(S*36.,0,0);
@@ -675,7 +675,7 @@ void ASurveyPort::BuildInteriors()
         for(FVector& P:Route)P.Z-=.08;
         // Terminate the enclosure at the building facade. Cars cover the final
         // metres inside the station so passengers discharge onto clear floors.
-        Route[0].X=C+S*70.;
+        Route[0].X=CityStationEast+S*70.;
         Route.Last().X=B.X-S*(Line==0?45.:36.);
         Tube(Route,5.,false);
         for(FVector Tip:{Route[0],Route.Last()}){

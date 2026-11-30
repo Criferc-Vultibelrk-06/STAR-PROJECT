@@ -10,7 +10,7 @@
 namespace
 {
 enum ELayer { Concrete,Glass,Alloy,Bronze,Asphalt,IceLight,AmberLight,Paint,Drum,Mast,Shell,Dome,BlockDeck,Terrazzo,Enamel,Steel,Pane,Rubber,RoutePylon,LayerCount };
-const TCHAR* const Names[]={TEXT("Concrete"),TEXT("Glass"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("Drum"),TEXT("Mast"),TEXT("Shell"),TEXT("Dome"),TEXT("BlockDeck"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon")};
+const TCHAR* const PortComponentNames[]={TEXT("Concrete"),TEXT("Glass"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("Drum"),TEXT("Mast"),TEXT("Shell"),TEXT("Dome"),TEXT("BlockDeck"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon")};
 const TCHAR* const Materials[]={TEXT("CastStone"),TEXT("CivicFacade"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("CivicFacade"),TEXT("Alloy"),TEXT("ZincCladding"),TEXT("Canopy"),TEXT("Plaza"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon")};
 // East, north and elevation are in metres in the airport tangent frame.
 double Ground(double East,double North)
@@ -85,7 +85,7 @@ ASurveyPort::ASurveyPort()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere"));
     for(int I=0;I<LayerCount;++I)
     {
-        auto* L=CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(Names[I]);
+        auto* L=CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(PortComponentNames[I]);
         L->SetupAttachment(RootComponent);
         L->SetStaticMesh(I==Dome?Sphere.Object:(I==Drum || I==Mast)?Cylinder.Object:Box.Object);
         L->SetMobility(EComponentMobility::Static);
@@ -194,7 +194,7 @@ void ASurveyPort::BuildDistricts()
     // Placed actors authored before a layer existed may deserialize the old array length.
     DistrictGeometry.SetNum(LayerCount);
     for(int I=0;I<LayerCount;++I)
-        DistrictGeometry[I]=CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(Names[I]));
+        DistrictGeometry[I]=CastChecked<UHierarchicalInstancedStaticMeshComponent>(GetDefaultSubobjectByName(PortComponentNames[I]));
     TArray<FTransform> Parts[LayerCount];
     auto Block=[&](ELayer L,double E,double N,double Base,double W,double D,double H,double Yaw=0.){
         Parts[L].Emplace(FRotator(0,Yaw,0),FVector(E,N,Base+H*.5)*100.,FVector(W,D,H));
