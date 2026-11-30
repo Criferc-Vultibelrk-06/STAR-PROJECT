@@ -22,6 +22,7 @@ namespace SurveyAtmosphere
         double PoleCoolingK;
         double RotationHours; // positive for prograde rotation
         FGasMix Gas;
+        double DustOpticalDepth; // Authored vertical aerosol extinction at the datum.
     };
 
     struct FSample
@@ -40,6 +41,14 @@ namespace SurveyAtmosphere
     // Geometric altitude relative to the reference sphere, irrespective of terrain relief.
     // Exterior vacuum has zero gas fields. Gravity is still defined there.
     FSample Sample(const FPlanet& Planet, double AltitudeM, double LatitudeRad = 0.0);
+    struct FOptics
+    {
+        double Red, Green, Blue; // Molecular scattering in inverse km at 680, 550 and 440 nm.
+        double DustExtinction; // Aerosol extinction amplitude in inverse km.
+        double GasHeightKm, DustHeightKm;
+        double GreenTransmission(double DistanceKm) const;
+    };
+    FOptics SampleOptics(const FPlanet& Planet, double AltitudeM, double DustOpticalDepth);
     double PressureDifferencePa(double InteriorPressurePa, const FSample& Exterior);
 
     // Isothermal rigid sample locker with a linear flow regulator or exterior vent.

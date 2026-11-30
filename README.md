@@ -5,9 +5,9 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 ## Windows 试玩
 
-本轮的行星参数、大气模型、城市制作流程与后续里程碑见[四行星星系制作方案](Docs/FourPlanetSystem.md)。在游戏中按住 **V** 可查看当前位置的大气数据。
+本轮的行星参数、大气模型、城市制作流程与后续里程碑见[四行星星系制作方案](Docs/FourPlanetSystem.md)。在游戏中按住 **V** 可查看当前位置的大气数据，并对比四颗行星在相同海拔、10 km 水平光程上的绿光透射率。
 
-从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地主城室内试玩版入口为 `Build/MeridianIntegrated/Windows/StarProject.exe`。
+从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本次自然模型构建的本地入口为 `Build/NaturalModels/Windows/StarProject.exe`。
 
 | 操作 | 按键 |
 |---|---|

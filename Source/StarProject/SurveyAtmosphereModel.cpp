@@ -14,13 +14,13 @@ namespace SurveyAtmosphere
         // and chemistry are not integrated over geological time.
         constexpr FPlanet Planets[] = {
             { TEXT("Meridian"), 1500., 5050., 4.01e17, 252., 28., 29.,
-                { .25, 0., .74, .01 } },
+                { .25, 0., .74, .01 }, .075 },
             { TEXT("Ferrum"),   4900., 5550., 3.17e17, 310., 52., 19.,
-                { .09, 0., .89, .02 } },
+                { .09, 0., .89, .02 }, .12 },
             { TEXT("Rime"),     2200., 2600., 6.09e17, 126., 20., 44.,
-                { .99, 0., 0., .01 } },
+                { .99, 0., 0., .01 }, .015 },
             { TEXT("Cinder"),   3400., 3550., 3.87e15, 278., 42., 33.,
-                { .02, 0., .97, .01 } }
+                { .02, 0., .97, .01 }, .003 }
         };
         static_assert(sizeof(Planets) / sizeof(FPlanet) == PlanetCount);
     }
@@ -104,6 +104,37 @@ namespace SurveyAtmosphere
         Result.EastWindMS = WindWeight * NorthAcceleration * Coriolis / Balance;
         Result.NorthWindMS = WindWeight * NorthAcceleration * Drag / Balance;
         return Result;
+    }
+
+    FOptics SampleOptics(const FPlanet& Planet, double AltitudeM, double DustOpticalDepth)
+    {
+        // One spherical exponential column, as used by UE Sky Atmosphere.
+        const FSample Surface = Sample(Planet, 0., std::asin(1. / std::sqrt(3.)));
+        FOptics Optics{};
+        if (Surface.PressurePa <= 0.) return Optics;
+        Optics.GasHeightKm = Surface.ScaleHeightM / 1000.;
+        Optics.DustHeightKm = .12 * Optics.GasHeightKm;
+        const double HeightKm = std::max(-.01 * Planet.RadiusKm, AltitudeM / 1000.);
+        if (HeightKm >= 8. * Optics.GasHeightKm) return Optics;
+        const FGasMix& Gas = Planet.Gas;
+        // Molecular cross sections at 525.07 nm, Jordan et al. (2019), Table 1.
+        const double Sigma = 1.e-31 * (5.60 * Gas.Nitrogen + 4.93 * Gas.Oxygen
+            + 14.1 * Gas.CarbonDioxide + 4.82 * Gas.Argon);
+        const double NumberDensity = Surface.PressurePa / (1.380649e-23 * Surface.TemperatureK);
+        const double Beta = NumberDensity * Sigma * 1000. * std::exp(-HeightKm / Optics.GasHeightKm);
+        Optics.Red = Beta * std::pow(525.07 / 680., 4.);
+        Optics.Green = Beta * std::pow(525.07 / 550., 4.);
+        Optics.Blue = Beta * std::pow(525.07 / 440., 4.);
+        Optics.DustExtinction = std::max(0., DustOpticalDepth) / Optics.DustHeightKm
+            * std::exp(-HeightKm / Optics.DustHeightKm);
+        return Optics;
+    }
+
+    double FOptics::GreenTransmission(double DistanceKm) const
+    {
+        // Beer-Lambert along a local constant-altitude path. Green aerosol
+        // scattering and absorption use the same spectral weights as the renderer.
+        return std::exp(-std::max(0., DistanceKm) * (Green + DustExtinction * (.93 * .95 + .07)));
     }
 
     double PressureDifferencePa(double InteriorPressurePa, const FSample& Exterior)

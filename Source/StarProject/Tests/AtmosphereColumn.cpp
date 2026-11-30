@@ -29,6 +29,19 @@ bool FSurveyAtmosphereColumnTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Pole and equator stay regular"),
             FMath::Abs(Pole.EastWindMS) < 1.e-8 && FMath::Abs(Equator.NorthWindMS) < 1.e-8);
 
+        const FOptics Optical = SampleOptics(Body, 0., Body.DustOpticalDepth);
+        const FOptics High = SampleOptics(Body, Optical.DustHeightKm * 1000., Body.DustOpticalDepth);
+        TestTrue(TEXT("Blue scatters more than red"), Optical.Blue > Optical.Green && Optical.Green > Optical.Red);
+        TestTrue(TEXT("Dust profile integrates to its authored optical depth"),
+            FMath::IsNearlyEqual(Optical.DustExtinction * Optical.DustHeightKm, Body.DustOpticalDepth, 1.e-10));
+        TestTrue(TEXT("Dust falls by one e-fold at its scale height"),
+            FMath::IsNearlyEqual(High.DustExtinction / Optical.DustExtinction, FMath::Exp(-1.), 1.e-10));
+        TestTrue(TEXT("Fixed path clears with altitude"), High.GreenTransmission(10.) > Optical.GreenTransmission(10.));
+        TestTrue(TEXT("Above the rendered atmosphere light passes unattenuated"),
+            SampleOptics(Body, 9000. * Optical.GasHeightKm, Body.DustOpticalDepth).GreenTransmission(10.) == 1.);
+        TestTrue(TEXT("Transmission composes along a horizontal path"),
+            FMath::IsNearlyEqual(Optical.GreenTransmission(10.), FMath::Square(Optical.GreenTransmission(5.)), 1.e-12));
+
         double PreviousPressure = Mid.PressurePa;
         const double SampleAltitudes[] = {100., 0.8 * Mid.ScaleHeightM, 3. * Mid.ScaleHeightM, 9. * Mid.ScaleHeightM};
         for (double Altitude : SampleAltitudes)

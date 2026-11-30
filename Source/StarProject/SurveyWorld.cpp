@@ -67,31 +67,17 @@ void ASurveyPlanet::ConfigureAtmosphere()
     // The native renderer uses one spherical density profile. Sample at the
     // latitude whose sin² is the area mean, and put its floor below the basins.
     constexpr double BasinAllowanceKm = 2.;
-    const double RepresentativeLatitude = FMath::Asin(1. / FMath::Sqrt(3.));
-    const auto Surface = SurveyAtmosphere::Sample(Planet, 0., RepresentativeLatitude);
-    const double ScaleKm = Surface.ScaleHeightM / 1000.;
-    const double ReferenceDensity = Surface.PressurePa / (1.380649e-23 * Surface.TemperatureK);
-    const auto& Gas = Planet.Gas;
-    // n-based molecular cross sections at 525.07 nm, in 10^-31 m².
-    // Jordan et al., Atmos. Meas. Tech. 12 (2019), Table 1, doi:10.5194/amt-12-1277-2019.
-    const double Sigma = 1.e-31 * (5.60 * Gas.Nitrogen + 4.93 * Gas.Oxygen
-        + 14.1 * Gas.CarbonDioxide + 4.82 * Gas.Argon);
-    const double Beta = ReferenceDensity * Sigma * 1000. * FMath::Exp(BasinAllowanceKm / ScaleKm);
-    auto Rayleigh = [Beta](double WavelengthNm) { return float(Beta * FMath::Pow(525.07/WavelengthNm, 4.)); };
-    Atmosphere->SetBottomRadius(SurveyTerrain::MeanRadius / 100000. - BasinAllowanceKm);
-    Atmosphere->SetAtmosphereHeight(8. * ScaleKm + BasinAllowanceKm);
-    Atmosphere->SetRayleighExponentialDistribution(ScaleKm);
-    Atmosphere->SetRayleighScattering(FLinearColor(Rayleigh(680.), Rayleigh(550.), Rayleigh(440.)));
+    const auto Optics = SurveyAtmosphere::SampleOptics(Planet, -1000. * BasinAllowanceKm, DustOpticalDepth);
+    Atmosphere->SetBottomRadius(Planet.RadiusKm - BasinAllowanceKm);
+    Atmosphere->SetAtmosphereHeight(8. * Optics.GasHeightKm + BasinAllowanceKm);
+    Atmosphere->SetRayleighExponentialDistribution(Optics.GasHeightKm);
+    Atmosphere->SetRayleighScattering(FLinearColor(Optics.Red, Optics.Green, Optics.Blue));
     Atmosphere->SetRayleighScatteringScale(1.f);
-    // Dust height and single-scattering albedo are authored aerosol properties.
-    const double DustHeightKm = .12 * ScaleKm;
-    const double DustExtinction = FMath::Max(0.f,DustOpticalDepth) / DustHeightKm
-        * FMath::Exp(BasinAllowanceKm / DustHeightKm);
-    Atmosphere->SetMieExponentialDistribution(DustHeightKm);
+    Atmosphere->SetMieExponentialDistribution(Optics.DustHeightKm);
     Atmosphere->SetMieScattering(FLinearColor(.98f, .95f, .87f));
-    Atmosphere->SetMieScatteringScale(.93 * DustExtinction);
+    Atmosphere->SetMieScatteringScale(.93 * Optics.DustExtinction);
     Atmosphere->SetMieAbsorption(FLinearColor(.65f, 1.f, 1.7f));
-    Atmosphere->SetMieAbsorptionScale(.07 * DustExtinction);
+    Atmosphere->SetMieAbsorptionScale(.07 * Optics.DustExtinction);
     Atmosphere->SetMieAnisotropy(.76f);
     Atmosphere->SetOtherAbsorptionScale(0.f); // No prescribed ozone layer.
     Atmosphere->SetGroundAlbedo(FColor(111, 91, 76));
