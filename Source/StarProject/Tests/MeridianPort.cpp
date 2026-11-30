@@ -5,6 +5,7 @@
 #include "../SurveyTerrain.h"
 #include "Camera/CameraActor.h"
 #include "EngineUtils.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/HUD.h"
 #include "InputKeyEventArgs.h"
@@ -23,27 +24,15 @@ bool FMeridianPort::RunTest(const FString&)
     auto Trace=[&](double X,double Y,double Top,double Bottom,FHitResult& H){
         return World->LineTraceSingleByChannel(H,Local(X,Y,Top),Local(X,Y,Bottom),ECC_GameTraceChannel1) && H.GetActor()==Port;
     };
-    for(double Y:{-62.,0.,62.})
-    {
-        FHitResult Hit;
-        const bool OnPort=Trace(0,Y,200,-1,Hit);
-        if(!OnPort || FVector::Dist(Hit.ImpactPoint,Local(0,Y,.33))>=2.)
-        {
-            AddError(FString::Printf(TEXT("Light stand %.0f hit %s/%s at local %s, port %s"),Y,*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),
-                *Port->GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).ToString(),*Port->GetActorTransform().ToString()));
-            return false;
-        }
-    }
     auto Ground=[&](double X,double Y){
         const FVector N=Local(X,Y,0.).GetSafeNormal();
         return (N.X*SurveyTerrain::GroundRadius(N)-SurveyTerrain::MeanRadius)/100.;
     };
-    for(int S:{-1,1})for(int Wing=0;Wing<2;++Wing)for(int J:{-1,1})for(int K:{-1,1})
-    {
-        double X=-145.-317.*Wing+J*69.,Y=S*202.+K*58.;
-        FHitResult Hit;
-        if(!TestTrue(TEXT("Heavy pad unobstructed and above terrain"),Trace(X,Y,240.,Ground(X,Y)-3.,Hit)
-            && Hit.GetComponent()->GetFName()==FName(TEXT("Asphalt")))) return false;
+    for(int I=0;I<Port->HangarCount;++I){
+        FVector P=Port->GetActorTransform().InverseTransformPosition(Port->PadPosition(I))/100.;
+        FHitResult H;
+        if(!TestTrue(TEXT("Open sky to hangar floor"),Trace(P.X,P.Y,P.Z+300.,P.Z-1.,H) &&
+           FVector::Dist(H.ImpactPoint,Port->PadPosition(I))<2.)) return false;
     }
     // Count real, disjoint paved parcels only when they contain roof geometry.
     TInlineComponentArray<UHierarchicalInstancedStaticMeshComponent*> Layers(Port);
@@ -78,8 +67,25 @@ bool FMeridianPort::RunTest(const FString&)
     TestTrue(TEXT("Airport is approximately 10 km outside city"),First-101.>9000. && First-101.<11000.);
     FHitResult Crown;
     const double Civic=Ground(Port->CityStation,78.);
-    TestTrue(TEXT("Headquarters crowns the civic commons"),Trace(Port->CityStation,78.,Civic+550.,Civic,Crown)
-        && FVector::Dist(Crown.ImpactPoint,Local(Port->CityStation,78.,Civic+437.))<4.);
+    TestTrue(TEXT("Headquarters crowns the civic commons"),Trace(Port->CityStation,78.,Civic+950.,Civic,Crown)
+        && FVector::Dist(Crown.ImpactPoint,Local(Port->CityStation,78.,Civic+Port->HubRoof+Port->SpireHeight))<4.);
+    double HighestOther=-1.e9;
+    for(auto* L:Layers){
+        const FBox Mesh=L->GetStaticMesh()->GetBoundingBox();
+        for(int I=0;I<L->GetInstanceCount();++I){
+            FTransform T;L->GetInstanceTransform(I,T);
+            const FVector P=T.GetLocation()/100.;
+            // Exclude the tower footprint, including its own beacon and stepped crown.
+            if(FMath::Abs(P.X-Port->CityStation)<=62. && FMath::Abs(P.Y-78.)<=74.)continue;
+            HighestOther=FMath::Max(HighestOther,Mesh.TransformBy(T).Max.Z*.01);
+        }
+    }
+    TestTrue(TEXT("Landmark roof above every other city building"),Civic+Port->HubRoof>HighestOther);
+    const FVector RailEnd=Port->RailPoint(Port->Spans);
+    const double StationHeight=RailEnd.Z-.30-Ground(RailEnd.X,RailEnd.Y);
+    TestTrue(TEXT("Civic platform is elevated above the district"),StationHeight>=80.);
+    AddInfo(FString::Printf(TEXT("Surveyed crown %.1fm above grade, roof %.1fm above highest other structure, platform %.1fm above grade"),
+        Port->HubRoof+Port->SpireHeight,Civic+Port->HubRoof-HighestOther,StationHeight));
     double RouteLength=0.;
     for(int I=0;I<Port->Spans;++I)
     {
@@ -91,7 +97,7 @@ bool FMeridianPort::RunTest(const FString&)
             FHitResult Rail;
             if(!Trace(P.X,P.Y,P.Z+5.,P.Z-4.,Rail) || Rail.GetComponent()->GetFName()!=FName(TEXT("Alloy")) ||
                 FVector::Dist(Rail.ImpactPoint,Local(P.X,P.Y,P.Z))>12.)
-            { AddError(FString::Printf(TEXT("Missing, buried or obstructed guideway at span %d"),I));return false; }
+            { AddError(FString::Printf(TEXT("Missing, buried or obstructed guideway at span %d fraction %.2f, hit %s, error %.2f cm"),I,T,*GetNameSafe(Rail.GetComponent()),FVector::Dist(Rail.ImpactPoint,Local(P.X,P.Y,P.Z))));return false; }
         }
     }
     AddInfo(FString::Printf(TEXT("Verified continuous guideway %.3f km"),RouteLength/1000.));
@@ -102,12 +108,12 @@ bool FMeridianPort::RunTest(const FString&)
     auto After=[](float Time,TFunction<void()> Action){FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FDelayedFunctionLatentCommand>(MoveTemp(Action),Time));};
     Pawn->SetActorLocation(Pawn->ShipPosition());
     Key(EKeys::E,true);
-    After(.18,[=,this]{Key(EKeys::E,false);TestTrue(TEXT("Board for port approach"),Pawn->IsFlying()); Pawn->SetActorLocation(Local(0,62,18));Key(EKeys::LeftControl,true);});
+    After(.18,[=,this]{Key(EKeys::E,false);TestTrue(TEXT("Board for port approach"),Pawn->IsFlying()); Pawn->SetActorLocation(Port->PadPosition(2)+FVector::XAxisVector*1800.);Key(EKeys::LeftControl,true);});
     After(.95,[=,this]{Key(EKeys::LeftControl,false);TestTrue(TEXT("Touch down on north pad"),FMath::IsNearlyEqual(Pawn->SurfaceClearance(),220.,2.)); Key(EKeys::E,true);});
     After(.18,[=,this]{Key(EKeys::E,false);TestFalse(TEXT("Step out onto north pad"),Pawn->IsFlying());});
     After(.12,[=]{Key(EKeys::E,true);});
     After(.18,[=]{Key(EKeys::E,false);Key(EKeys::SpaceBar,true);});
-    After(.6,[=,this]{Key(EKeys::SpaceBar,false);TestTrue(TEXT("Lift off from the port"),Pawn->IsFlying() && Pawn->SurfaceClearance()>500.);Pawn->SetActorLocation(Local(7.75,0,2.53));});
+    After(.6,[=,this]{Key(EKeys::SpaceBar,false);TestTrue(TEXT("Lift off from the port"),Pawn->IsFlying() && Pawn->SurfaceClearance()>500.);Pawn->SetActorLocation(Port->PadPosition(0)+FVector::XAxisVector*220.);});
     After(.2,[=]{Key(EKeys::E,true);});
     After(.2,[=]{Key(EKeys::E,false);Pawn->SetActorLocation(Original);});
     // Run the production train clock faster; inputs, movement, arrival and unloading use the normal path.

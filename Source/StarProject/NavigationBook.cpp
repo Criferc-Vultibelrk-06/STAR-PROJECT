@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyPort.h"
 #include "SurveyTerrain.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
@@ -68,7 +69,7 @@ private:
         };
         Add(0);Add(1);
         for(int I=Pilot->Marks.Num()-1;I>=0;--I)Add(20+I);
-        for(int I=2;I<20;++I)Add(I);
+        for(int I=2;I<=ASurveyPort::HangarCount;++I)Add(I);
     }
     TWeakObjectPtr<ASurveyPawn> Pilot;
     TSharedPtr<SScrollBox> List;

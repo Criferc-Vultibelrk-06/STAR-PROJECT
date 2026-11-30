@@ -13,7 +13,7 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 ## Windows 试玩
 
-从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地导航与探索试玩版入口为 `Build/SurveyFlight/Windows/StarProject.exe`。
+从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本地主城室内试玩版入口为 `Build/MeridianArrival/Windows/StarProject.exe`。
 
 | 操作 | 按键 |
 |---|---|
@@ -23,22 +23,44 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 | 扫描附近目标、记录当前位置 | R、M |
 | 低速精调（2.5 m/s） | 按住左 Alt，配合方向键 WASD 或升降键 |
 | 手动存档、继续最近存档 | F5、F9 |
-| 在快线站台乘车或召车 | T |
+| 在快线或城铁站台乘车或召车 | T |
+| 在室内交通终端选择电梯楼层或城铁目的地 | F |
+| 打开开发者菜单 | F10，Esc 或 F10 关闭 |
 | 步行跳跃、驾驶上升 | 空格 |
 | 下降、加速 | 左 Ctrl、左 Shift（高空巡航随高度加速） |
 
-人物从子午港的中央停机坪出发。向东步行约 74 米到子午快线站台，出现提示时按 T 乘车。列车沿高架线抵达主城市民广场，单程约 100 秒，到站自动下车，可在对侧站台呼叫列车。南、北停机坪均可降落，飞船接地后按 E 离船。升空后可朝北纬 5°、东经 19° 的山脊飞行，再到南纬 10°、东经 25° 的盆地降落。HUD 显示目标直线距离、相对于真北的方位、相对于机头的转向角、离脚下支撑面的高度和垂直速度。进入目标停机坪 2 km 范围会显示坪号和水平偏差。接近中心后按住左 Alt + 左 Ctrl 缓降，出现 Touchdown 后按 E 离船。
+新游戏从西翼 01 号机库出发。飞船可从敞开的顶部垂直起降。步行穿过机库侧门进入大厅，前往大厅中央发光的交通终端按 F，选择 Airport / arrivals。抵达后沿南侧玻璃廊道前往空港快线站台，按 T 搭乘子午快线到主城，单程约 100 秒。升空后可朝北纬 5°、东经 19° 的山脊飞行，再到南纬 10°、东经 25° 的盆地降落。HUD 显示目标直线距离、相对于真北的方位、相对于机头的转向角、离脚下支撑面的高度和垂直速度。进入目标停机坪 2 km 范围会显示坪号和水平偏差。接近中心后按住左 Alt + 左 Ctrl 缓降，出现 Touchdown 后按 E 离船。
 
-按 N 可以选择市民广场或 19 个停机坪，也可输入十进制经纬度（北、东为正）绘制地表目标。按 R 扫描 1.5 km 内的地物；按 M 记录当前位置，包括飞行高度。在导航簿中选中记录即可重命名或再次导航。
+进城时，快线在最后 1.8 km 逐渐抬升。到总站下车后沿玻璃廊走进中央枢纽，在 Civic station / lobby 终端按 F，可去街面、贸易天桥或各换乘层。五条城铁各有一辆双向列车，在站台黄线内按 T 召车，车到后再按 T 上车；乘车时移动鼠标可向四周和上下看。西侧生活、医疗、商业和住宅通过抬高的社区站与连廊相接。中央枢纽塔顶距本地地面 884 m；东侧三个公共穹顶坐落在高台上，两个活动区的外坡道可返回街面。
+
+首次进港可在导航簿选中 01 号机库。接近至 2 km 内，HUD 显示相对坪面的进近门；先高于屋顶，进入琥珀色灯框后居中缓降。看到 Touchdown 后按 E 离船，沿坪面双排灯穿过 PASSENGER HALL 入口。
+
+总站换乘厅设有线路图。前往医疗区选择 L02 / W1，站牌两面均显示目的地和列车状态。到西站后，沿绿色嵌条和发光十字进入医疗门厅。
+
+按 N 可以选择市民广场或 12 个机库，也可输入十进制经纬度（北、东为正）绘制地表目标。按 R 扫描 1.5 km 内的地物；按 M 记录当前位置，包括飞行高度。在导航簿中选中记录即可重命名或再次导航。
 
 正常游戏每 30 秒自动保存；在导航簿点击 Save and quit 可立即保存并退出，下一次启动自动继续。存档交替写入两个槽位；最近的槽位损坏时尝试另一个。已着陆的位置在读档时重新检查地形和可站立表面。乘快线期间保存会在该班车的目的站继续。`Preview/index.html` 可以离线打开，是最早的光滑测试球原型。
+
+## 开发者菜单
+
+在游戏视角按 F10。**Reset pilot + ship** 将人物和飞船放回 01 号机库，保留航点。**Load latest** 恢复最近一次有效存档，**Roll back one save** 恢复前一份有效存档；只有一份有效存档时会显示提示。菜单打开期间暂停周期性存档。
+
+在传送列表中输入地点名称、楼层号或机库号，点击结果即可步行抵达。支持快线站台、海关、玻璃圆顶、医疗区、住宿楼各层和 12 个机库。飞行中传送会把飞船泊回 01 号机库；乘车或乘梯时传送会结束当前行程。
+
+## 室内城区与换乘
+
+从快线主城站进入门厅，在 Civic station / lobby 终端按 F。选择 Trade skywalk 可经玻璃廊道步行到综合贸易圆顶和两座活动圆顶；选择 City rail interchange 1 可转西区列车，2 至 5 分别通往四处海关。换乘楼层的电梯终端与列车终端相距 5 米，靠近对应标识再按 F。电梯行程约 2 秒，城铁沿实际线路行驶。
+
+西区站北接生活商业区，南接医疗部门。商业区中央终端通往两栋住宿高层，每栋 72 层。每层以中央通廊连接两侧分区。面积按可达净楼面核算，扣除隔墙、设施和边缘余量，历史主城地块面积基准为 55.534 平方公里，空港、轨道和城郊不计入室内面积分子。
+
+站台铺装、搪瓷和拉丝钢的纹理源文件在 `Tools/StationSurfaces`，导览柱模型源文件在 `ArtSource/Transit`。打包版自动化测试 `StarProject.Settlement.StationPassages` 检查站台顶棚、轨道侧开口、连续地坪、门洞净空和步行穿越，并保存两站实景截图。
 
 ## 打开工程与构建
 
 1. 安装 Git LFS，克隆仓库并运行 `git lfs pull`，获取关卡和材质。
 2. 准备 Windows 版 UE 5.8.4、Visual Studio 2022 C++ Build Tools、Windows SDK 和 .NET Framework 4.8 SDK。
 3. 在项目目录运行 `.\BuildEditor.ps1 -EngineRoot '你的 UE_5.8 目录'`。用对应的 Unreal Editor 打开根目录的 `StarProject.uproject`，默认关卡为 `/Game/Survey/SurveySystem`。
-4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/SurveyFlight"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
+4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/MeridianArrival"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
 5. 在 UE 自动化测试窗口运行 `StarProject` 分组，或启动 Development 游戏时传入 `-ExecCmds="Automation RunTests StarProject." -TestExit="Automation Test Queue Empty"`。
 
 跨进程读档验证可运行 `Tools/TestCheckpointRestart.ps1`。它依次在港口、野外和高空执行保存退出与重新启动，使用独立测试槽位。

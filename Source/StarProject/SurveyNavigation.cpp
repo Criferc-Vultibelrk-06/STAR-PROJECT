@@ -6,6 +6,7 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
+#include "UObject/UnrealType.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace
@@ -20,7 +21,7 @@ FString ASurveyPawn::TargetLabel(int I) const
 {
     if(I==1) return TEXT("Civic Commons");
     if(I>=20 && Marks.IsValidIndex(I-20)) return Marks[I-20].Name;
-    return FString::Printf(TEXT("Meridian Spaceport / Pad %02d"),I==0?1:I);
+    return FString::Printf(TEXT("Meridian Spaceport / Hangar %02d"),I==0?1:I);
 }
 FVector ASurveyPawn::TargetPosition() const
 {
@@ -78,9 +79,9 @@ bool ASurveyPawn::Scan()
         }
         if(Port && H.GetActor()==Port)
         {
-            for(int I=0;I<19;++I)
+            for(int I=0;I<ASurveyPort::HangarCount;++I)
                 if(FVector::Dist(H.ImpactPoint,Port->PadPosition(I))<2400.)
-                    return MarkPosition(FString::Printf(TEXT("Landing pad %02d"),I+1),Port->PadPosition(I),TEXT("Landing pad"));
+                    return MarkPosition(FString::Printf(TEXT("Hangar %02d"),I+1),Port->PadPosition(I),TEXT("Landing pad"));
             return MarkPosition(FString::Printf(TEXT("Structure / %s"),*H.GetComponent()->GetName()),H.ImpactPoint,TEXT("Structure"));
         }
     }
@@ -133,12 +134,26 @@ bool ASurveyPawn::WriteCheckpoint()
 {
     if(!bCheckpointEnabled || bFirstTick || !IsValid(Ship)) return false;
     auto* S=NewObject<USurveyJournal>();
-    const FVector P=bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
+    const FVector P=TravelTarget!=INDEX_NONE && Port?Port->StopEye(TravelTarget):bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
+    S->Version=2;
     S->Pilot=FSurveyFix::At(P);S->Vessel=FSurveyFix::At(ShipPosition());
     S->Forward=Heading;S->ShipForward=Ship->GetActorForwardVector();S->Pitch=Pitch;
-    S->Flying=bFlying;S->PilotLanded=bRiding || SurfaceClearance()<=(bFlying?221.:176.);
+    S->Flying=bFlying;S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding || SurfaceClearance()<=(bFlying?221.:176.);
     S->VesselLanded=!bFlying || S->PilotLanded;
     S->Marks=Marks;S->Destination=Destination;S->Generation=SaveGeneration+1;
+    // Repeated saves at the same state (e.g. Save and quit followed by window
+    // shutdown) must not evict the previous distinct generation.
+    if(SaveGeneration>0){
+        const FString LastSlot=Profile+FString::FromInt(SaveGeneration%2);
+        auto* Last=Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(LastSlot,0));
+        if(Last && Last->Generation==SaveGeneration && Last->Valid()){
+            bool Same=true;
+            for(TFieldIterator<FProperty> It(USurveyJournal::StaticClass(),EFieldIteratorFlags::ExcludeSuper);It;++It){
+                if(It->GetFName()!=GET_MEMBER_NAME_CHECKED(USurveyJournal,Generation) && !It->Identical_InContainer(S,Last)){Same=false;break;}
+            }
+            if(Same){NextSave=GetWorld()->GetTimeSeconds()+30.;return true;}
+        }
+    }
     if(!S->Valid() || !UGameplayStatics::SaveGameToSlot(S,Profile+FString::FromInt(S->Generation%2),0))
     {Report(TEXT("Save failed; previous checkpoint retained"));return false;}
     SaveGeneration=S->Generation;NextSave=GetWorld()->GetTimeSeconds()+30.;return true;
@@ -149,25 +164,63 @@ bool ASurveyPawn::SaveAndQuit()
     if(auto* PC=Cast<APlayerController>(GetController())) PC->ConsoleCommand(TEXT("quit"));
     return true;
 }
-bool ASurveyPawn::ContinueCheckpoint()
+bool ASurveyPawn::ContinueCheckpoint(bool Previous)
 {
     if(!bCheckpointEnabled) return false;
     USurveyJournal* Best=nullptr;
+    USurveyJournal* Older=nullptr;
     for(int I=0;I<2;++I){
         const FString Slot=Profile+FString::FromInt(I);
         if(!UGameplayStatics::DoesSaveGameExist(Slot,0)) continue;
         auto* S=Cast<USurveyJournal>(UGameplayStatics::LoadGameFromSlot(Slot,0));
-        if(S && S->Valid() && (!Best || S->Generation>Best->Generation)) Best=S;
+        if(!S || !S->Valid())continue;
+        if(!Best || S->Generation>Best->Generation){Older=Best;Best=S;}
+        else if(S->Generation<Best->Generation)Older=S;
     }
-    if(!Best) return false;
+    if(!Best || (Previous && !Older))return false;
+    const int64 LatestGeneration=Best->Generation;
+    if(Previous)Best=Older;
+    CancelTransit();
     bRiding=false;bFlying=Best->Flying;JumpSpeed=0.;VerticalSpeed=0.;
-    const FVector P=RestoreFix(GetWorld(),Best->Pilot,Best->PilotLanded,bFlying);
-    const FVector V=bFlying?P:RestoreFix(GetWorld(),Best->Vessel,Best->VesselLanded,true);
+    auto NearestHangar=[&](const FVector& Position){
+        int Result=0;double Dist=TNumericLimits<double>::Max();
+        for(int I=0;I<ASurveyPort::HangarCount;++I){
+            const double D=FVector::DistSquared(Position,Port->PadPosition(I));
+            if(D<Dist){Dist=D;Result=I;}
+        }
+        return Result;
+    };
+    auto MigrateLanded=[&](FSurveyFix Fix,bool Landed,bool Vessel){
+        if(Port && Best->Version==1 && Landed){
+            const FVector Old=Fix.Resolve();
+            for(int I=0;I<19;++I){
+                const FVector Pad=Port->LegacyPadPosition(I);
+                const FVector Diff=Old-Pad;
+                if(FMath::Abs(Diff.Dot(Pad.GetSafeNormal()))>350.)continue;
+                const double Radius=I<3?2600.:3800.;
+                if(FVector::VectorPlaneProject(Diff,Pad.GetSafeNormal()).Size()<Radius){
+                    const FVector P=Port->PadPosition(NearestHangar(Pad));
+                    Fix=FSurveyFix::At(P+P.GetSafeNormal()*(Vessel?220.:175.)+(Vessel?FVector::ZeroVector:FVector::YAxisVector*520.));
+                    break;
+                }
+            }
+        }
+        return Fix;
+    };
+    const FVector P=RestoreFix(GetWorld(),MigrateLanded(Best->Pilot,Best->PilotLanded,bFlying),Best->PilotLanded,bFlying);
+    const FVector V=bFlying?P:RestoreFix(GetWorld(),MigrateLanded(Best->Vessel,Best->VesselLanded,true),Best->VesselLanded,true);
     const FVector Up=P.GetSafeNormal(),ShipUp=V.GetSafeNormal();
     Heading=Tangent(Best->Forward,Up); Pitch=FMath::Clamp(Best->Pitch,-85.,85.);
     SetActorLocationAndRotation(P,FRotationMatrix::MakeFromZX(Up,Heading).Rotator());
     Ship->SetActorLocationAndRotation(V,FRotationMatrix::MakeFromZX(ShipUp,Tangent(Best->ShipForward,ShipUp)).Rotator());
     Ship->SetActorHiddenInGame(bFlying);Camera->SetRelativeRotation(FRotator(Pitch,0.,0.));
-    Marks=Best->Marks;Destination=Best->Destination;SaveGeneration=Best->Generation;
+    Marks=Best->Marks;Destination=Best->Destination;
+    // Journal entries retain their stable IDs (20+). Remap retired pad IDs spatially.
+    if(Port && Best->Version==1 && Destination!=1 && Destination<20){
+        const FVector Old=Port->LegacyPadPosition(Destination==0?0:Destination-1);
+        const int Hangar=NearestHangar(Old);
+        Destination=Hangar==0?0:Hangar+1;
+    }
+    SaveGeneration=LatestGeneration;NextSave=GetWorld()->GetTimeSeconds()+30.;
     Report(TEXT("Checkpoint restored"));return true;
 }

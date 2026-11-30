@@ -30,7 +30,11 @@ public:
     bool EnterCoordinates(const FString& Name,const FString& Lat,const FString& Lon);
     bool RenameSelected(const FString& Name);
     bool WriteCheckpoint();
-    bool ContinueCheckpoint();
+    bool ContinueCheckpoint(bool Previous=false);
+    void OpenDeveloperMenu();
+    void ResetDeveloperPosition();
+    void TeleportDeveloper(FVector Eye);
+    void CancelTransit();
     bool SaveAndQuit();
     void OpenNavigation();
     void CloseNavigation();
@@ -38,12 +42,16 @@ public:
     double NoticeUntil=0.;
     bool IsFlying() const { return bFlying; }
     bool IsOnExpress() const { return bRiding; }
+    bool StartInteriorTrip(int Index);
+    void OpenTransitPanel(int Origin);
+    void AdvanceInteriorTrip(float Dt);
     FString TransitHint() const;
     double Altitude() const;
     double SurfaceClearance() const;
     FVector ShipPosition() const { return Ship->GetActorLocation(); }
 private:
     friend class ASurveyHUD;
+    friend class FDeveloperMenuActions;
     void Report(const FString& Text);
     FString Profile;
     int64 SaveGeneration=0;
@@ -51,6 +59,10 @@ private:
     bool bFirstTick=true;
     bool bCheckpointEnabled=true;
     TSharedPtr<class SWidget> NavigationPanel;
+    int TravelTarget=INDEX_NONE;
+
+    double TravelTime=0.;
+
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<AActor> Ship;
     FVector Heading = FVector::YAxisVector;

@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "TimerManager.h"
 #include "InputKeyEventArgs.h"
+#include "WalkThroughHall.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace
@@ -23,7 +24,7 @@ void After(float Seconds,TFunction<void()> Action)
 class FReturnFlight : public IAutomationLatentCommand
 {
 public:
-    FReturnFlight(ASurveyPawn* InPilot,FAutomationTestBase* InTest):Pilot(InPilot),Test(InTest){}
+    FReturnFlight(ASurveyPawn* InPilot,FAutomationTestBase* InTest,bool AssignedStand=false):Pilot(InPilot),Test(InTest),Assigned(AssignedStand){}
     bool Update() override
     {
         auto* PC=CastChecked<APlayerController>(Pilot->GetController());
@@ -34,26 +35,28 @@ public:
             Test->TestTrue(TEXT("Returned to the named discovery within 180 m"),Pilot->Destination>=20);
             Pilot->Destination=0; Assigned=true;
         }
-        bool Done=Assigned && Gap<450. && H<1.;
+        if(Assigned && Gap<430.) Descending=true;
+        if(Gap>650.) Descending=false;
+        bool Done=Descending && Gap<450. && H<1.;
         bool Timeout=FPlatformTime::Seconds()-Started>100.;
         const double F=Delta.Dot(Pilot->GetActorForwardVector()),R=Delta.Dot(Pilot->GetActorRightVector());
         auto Set=[&](FKey K,bool Desired){
             bool On=Desired && !Done && !Timeout;
             if(PC->IsInputKeyDown(K)!=On) Key(PC,K,On);
         };
-        Set(EKeys::W,F>160.);Set(EKeys::S,F< -160.);
-        Set(EKeys::D,R>160.);Set(EKeys::A,R< -160.);
-        Set(EKeys::LeftControl,Assigned && Gap<480.);
-        Set(EKeys::LeftShift,Gap>22000. || (Gap<480. && H>4000.));
-        Set(EKeys::LeftAlt,Gap<1000. && (Gap>480. || H<450.));
+        Set(EKeys::W,!Descending && F>160.);Set(EKeys::S,!Descending && F< -160.);
+        Set(EKeys::D,!Descending && R>160.);Set(EKeys::A,!Descending && R< -160.);
+        Set(EKeys::LeftControl,Descending);
+        Set(EKeys::LeftShift,Gap>22000. || (Descending && H>4000.));
+        Set(EKeys::LeftAlt,Gap<1000. && (!Descending || H<450.));
         if(Timeout) Test->AddError(FString::Printf(TEXT("Return timed out: distance %.1f m, clearance %.1f m"),Gap/100.,H/100.));
-        if(Done) Test->AddInfo(TEXT("Flew from Civic Commons to named discovery, aligned with pad 01 and touched down"));
+        if(Done) Test->AddInfo(TEXT("Aligned with the assigned 01 pad and touched down using flight controls"));
         return Done || Timeout;
     }
 private:
     ASurveyPawn* Pilot;
     FAutomationTestBase* Test;
-    bool Assigned=false;
+    bool Assigned=false,Descending=false;
     double Started=FPlatformTime::Seconds();
 };
 }
@@ -68,7 +71,7 @@ bool FNavigationJourney::RunTest(const FString&)
     TestFalse(TEXT("Out-of-range coordinate rejected"),P->EnterCoordinates(TEXT("Invalid"),TEXT("-90.1"),TEXT("0")));
     TestTrue(TEXT("Plot custom geographic fix"),P->EnterCoordinates(TEXT("Arctic"),TEXT("74"),TEXT("-152")));
     TestTrue(TEXT("Latitude round trips"),FMath::IsNearlyEqual(P->TargetPosition().GetSafeNormal().Z,FMath::Sin(FMath::DegreesToRadians(74.)),1.e-8));
-    for(int I=0;I<19;++I){
+    for(int I=0;I<Port->HangarCount;++I){
         P->Destination=I==0?0:I+1;
         TestTrue(TEXT("Selectable stand matches geometry"),P->TargetPosition().Equals(Port->PadPosition(I),.01));
     }
@@ -88,6 +91,37 @@ bool FNavigationJourney::RunTest(const FString&)
     After(.15f,[=]{Key(PC,EKeys::E,true);});
     After(.2f,[=,this]{Key(PC,EKeys::E,false);TestFalse(TEXT("Disembarked on assigned stand"),P->IsFlying());
         TestTrue(TEXT("Ship rests on assigned pad"),FVector::Dist(P->ShipPosition(),Port->PadPosition(0))<600.);});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHangarArrival,"StarProject.Flight.HangarArrival",EAutomationTestFlags::ClientContext|EAutomationTestFlags::ProductFilter)
+bool FHangarArrival::RunTest(const FString&)
+{
+    auto* W=GEngine->GameViewport->GetWorld();auto* PC=W->GetFirstPlayerController();
+    auto* P=CastChecked<ASurveyPawn>(PC->GetPawn());auto* Port=*TActorIterator<ASurveyPort>(W);
+    P->SetActorLocation(P->ShipPosition());Key(PC,EKeys::E,true);
+    After(.2f,[=,this]{
+        Key(PC,EKeys::E,false);TestTrue(TEXT("Pilot boarded for inbound flight"),P->IsFlying());
+        P->Destination=0;
+        const FVector Outside=Port->GetActorTransform().TransformPosition(FVector(Port->CityStation+6200.,170.,1600.)*100.);
+        P->SetActorLocation(Outside);
+        TestTrue(TEXT("Hangar 01 assigned from outside city"),P->TargetPosition().Equals(Port->PadPosition(0),1.) &&
+            FVector::Dist(Outside,P->TargetPosition())>2000000.);
+    });
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FReturnFlight>(P,this,true));
+    After(.15f,[=,this]{
+        int Pad=0;double Lateral=0.;
+        TestTrue(TEXT("Arrival guidance identifies touchdown on 01"),P->PadGuidance(Pad,Lateral) && Pad==1 && Lateral<5. && P->SurfaceClearance()<=222.);
+        Key(PC,EKeys::E,true);
+    });
+    After(.15f,[=,this]{Key(PC,EKeys::E,false);TestFalse(TEXT("Pilot disembarks at 01"),P->IsFlying());});
+    const FVector North=Port->GetActorTransform().GetUnitAxis(EAxis::Y);
+    const FVector Hall=Port->PadPosition(0)+North*6100.+Port->GetActorUpVector()*175.;
+    FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkThroughHall>(P,Hall,North,this));
+    After(.15f,[=,this]{
+        TestTrue(TEXT("Pilot walks through hangar 01 into passenger hall"),!P->IsFlying() && FVector::Dist(P->GetActorLocation(),Hall)<100.);
+        P->SetActorLocation(Port->PadPosition(0)+Port->GetActorUpVector()*175.);
+    });
     return true;
 }
 

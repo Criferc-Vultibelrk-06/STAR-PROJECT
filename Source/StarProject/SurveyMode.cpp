@@ -143,6 +143,11 @@ void ASurveyPawn::BeginPlay()
     if(Ports){ Port=*Ports; AddTickPrerequisiteActor(Port); }
     Ship = MakeBody(GetWorld());
     Ship->SetActorLocation(Surface(FVector(SurveyTerrain::MeanRadius,775,0),ShipHeight+33.));
+    if(Port){
+        const FVector Stand=Port->PadPosition(0),Up=Stand.GetSafeNormal();
+        Ship->SetActorLocation(Stand+Up*ShipHeight);
+        SetActorLocation(Stand+Up*EyeHeight-FVector::YAxisVector*600.);
+    }
     Ship->SetActorRotation(FRotationMatrix::MakeFromZX(Ship->GetActorLocation().GetSafeNormal(),Heading).Rotator());
     Box(Ship,FVector::ZeroVector,FVector(620,240,100));
     Box(Ship,FVector(-55,0,-25),FVector(220,550,30));
@@ -172,8 +177,24 @@ void ASurveyPawn::Tick(float Dt)
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !Ship) return;
     if(bFirstTick){bFirstTick=false;ContinueCheckpoint();}
-    if(bCheckpointEnabled && GetWorld()->GetTimeSeconds()>=NextSave){NextSave=GetWorld()->GetTimeSeconds()+30.;WriteCheckpoint();}
     if(NavigationPanel.IsValid()) return;
+    if(PC->WasInputKeyJustPressed(EKeys::F10)){OpenDeveloperMenu();return;}
+    if(bCheckpointEnabled && GetWorld()->GetTimeSeconds()>=NextSave){NextSave=GetWorld()->GetTimeSeconds()+30.;WriteCheckpoint();}
+    FVector P=GetActorLocation(),Up=P.GetSafeNormal();
+    float Dx,Dy;
+    PC->GetInputMouseDelta(Dx,Dy);
+    Heading=FVector::VectorPlaneProject(Heading,Up).GetSafeNormal().RotateAngleAxis(Dx*.16,Up);
+    Pitch=FMath::Clamp(Pitch+Dy*.16,-85.,85.);
+    if(TravelTarget!=INDEX_NONE){
+        AdvanceInteriorTrip(Dt);
+        SetActorRotation(FRotationMatrix::MakeFromZX(GetActorLocation().GetSafeNormal(),Heading).Rotator());
+        Camera->SetRelativeRotation(FRotator(Pitch,0,0));
+        return;
+    }
+    if(Port && !bFlying && !bRiding && PC->WasInputKeyJustPressed(EKeys::F)){
+        const int Stop=Port->NearbyInteriorStop(GetActorLocation());
+        if(Stop!=INDEX_NONE){OpenTransitPanel(Stop);return;}
+    }
     if(PC->WasInputKeyJustPressed(EKeys::N)){OpenNavigation();return;}
     if(PC->WasInputKeyJustPressed(EKeys::F5) && WriteCheckpoint()) Report(TEXT("Checkpoint saved"));
     if(PC->WasInputKeyJustPressed(EKeys::F9)){if(!ContinueCheckpoint()) Report(TEXT("No valid checkpoint"));return;}
@@ -181,13 +202,14 @@ void ASurveyPawn::Tick(float Dt)
     if(PC->WasInputKeyJustPressed(EKeys::M)) MarkPosition(FString::Printf(TEXT("Field mark %d"),Marks.Num()+1),GetActorLocation(),TEXT(""));
     const float RealDt=Dt;
     Dt = FMath::Min(Dt,.05f);
-    FVector P = GetActorLocation(), Up = P.GetSafeNormal();
-    float Dx, Dy;
-    PC->GetInputMouseDelta(Dx,Dy);
-    Heading = FVector::VectorPlaneProject(Heading,Up).GetSafeNormal().RotateAngleAxis(Dx*.16,Up);
-    Pitch = FMath::Clamp(Pitch + Dy*.16,-85.,85.);
-    if(Port && !bFlying && !bRiding && PC->WasInputKeyJustPressed(EKeys::T))
+    if(Port && !bFlying && !bRiding && PC->WasInputKeyJustPressed(EKeys::T)){
+        const int Stop=Port->NearbyInteriorStop(P);
+        if(Stop!=INDEX_NONE && Port->Stops()[Stop].Network.ToString().StartsWith(TEXT("Metro"))){
+            TravelTarget=Port->RequestMetro(Stop);TravelTime=0.;
+            return;
+        }
         bRiding=Port->RequestTrip(Port->NearbyStation(P));
+    }
     if(bRiding)
     {
         JumpSpeed=0.;
@@ -283,14 +305,30 @@ FString ASurveyPawn::TransitHint() const
     if(!Port || bFlying) return {};
     if(bRiding) return Port->CityBound()?TEXT("MERIDIAN EXPRESS  >  Civic Commons"):TEXT("MERIDIAN EXPRESS  >  Spaceport");
     const FVector P=GetActorLocation();
+    if(TravelTarget!=INDEX_NONE){
+        const FString Board=Port->MetroBoard(TravelTarget,true);
+        return Board.IsEmpty()?TEXT("Lift to ")+Port->Stops()[TravelTarget].Label:Board;
+    }
+    const int Interior=Port->NearbyInteriorStop(P);
+    if(Interior!=INDEX_NONE && Port->Stops()[Interior].Network.ToString().StartsWith(TEXT("Metro")))
+        return Port->MetroBoard(Interior);
+    if(Interior!=INDEX_NONE)return FString::Printf(TEXT("%s   |   F  Destinations"),*Port->Stops()[Interior].Label);
     const int Stop=Port->NearbyStation(P);
     if(Stop!=INDEX_NONE)
     {
         if(Port->IsMoving()) return TEXT("MERIDIAN EXPRESS  |  Train in service");
         return Stop==int(Port->CityBound()) ? TEXT("MERIDIAN EXPRESS  |  T to board") : TEXT("MERIDIAN EXPRESS  |  T to call train");
     }
-    const double Distance=FVector::Dist(P,Port->StationExit(false))/100.;
-    if(Distance<120.) return FString::Printf(TEXT("City express platform  |  %.0f m east of apron entrance ahead"),Distance);
+    double Metres=0.;
+    const int Closest=Port->ClosestTerminal(P,Metres);
+    if(Closest!=INDEX_NONE){
+        if(Metres<24. && Port->Stops()[Closest].Network.ToString().StartsWith(TEXT("Metro")))
+            return FString::Printf(TEXT("Boarding line  %.0f m   |   %s"),Metres,*Port->MetroBoard(Closest));
+        const FVector D=Port->StopEye(Closest)-P;
+        const double Turn=FMath::RadiansToDegrees(FMath::Atan2(D.Dot(GetActorRightVector()),D.Dot(GetActorForwardVector())));
+        return FString::Printf(TEXT("%s   |   %.0f m   |   %s %.0f deg"),*Port->Stops()[Closest].Label,Metres,
+            Turn<0?TEXT("Left"):TEXT("Right"),FMath::Abs(Turn));
+    }
     return {};
 }
 void ASurveyHUD::DrawHUD()
@@ -329,14 +367,34 @@ void ASurveyHUD::DrawHUD()
     }
     int Pad=0;double Offset=0.;
     if(Pilot->IsFlying() && Pilot->PadGuidance(Pad,Offset)){
-        const double AGL=Pilot->SurfaceClearance()/100.-2.2;
-        const TCHAR* State=Offset>10.?TEXT("Align with marker"):AGL<.2?TEXT("Touchdown  /  E to exit"):
+        const FVector Deck=Pilot->Port->PadPosition(Pad-1);
+        const FTransform& Frame=Pilot->Port->GetActorTransform();
+        const FVector Local=Frame.InverseTransformVectorNoScale(P-Deck)*.01;
+        const double AGL=Local.Z-2.2;
+        const bool Landed=Offset<50. && FMath::Abs(AGL)<.35 && Pilot->SurfaceClearance()<245.;
+        const TCHAR* State=Landed?TEXT("Touchdown  /  E to exit"):
+            Offset>48.?TEXT("Approach above roof  /  150 m minimum"):Offset>10.?TEXT("Centre over flight well"):
             Pilot->VerticalSpeed < -5.?TEXT("Hold Alt for precision descent"):TEXT("Aligned  /  Alt + Ctrl to descend");
-        DrawRect(Shade,20,126,480,40);
-        DrawText(FString::Printf(TEXT("PAD %02d   |   Offset %.1f m   |   %s"),Pad,Offset,State),Cyan,32,134);
+        DrawRect(Shade,20,126,510,40);
+        DrawText(FString::Printf(TEXT("HANGAR %02d   |   Offset %.1f m   |   %s"),Pad,Offset,State),Cyan,32,134);
+        if(!Landed){
+            // Keep guidance over the roof until the pilot is inside the open well.
+            const double Height=Offset>48.?FMath::Clamp(150.+Offset*.15,150.,400.):FMath::Clamp(AGL*.5,4.,150.);
+            const FVector Gate=Deck+Frame.GetUnitAxis(EAxis::Z)*Height*100.;
+            const FVector Pixel=Project(Gate);
+            if((Gate-P).Dot(Pilot->Camera->GetForwardVector())>0. && Pixel.X>45 && Pixel.X<W-95 && Pixel.Y>80 && Pixel.Y<H-85){
+                const float X=Pixel.X,Y=Pixel.Y;
+                for(int Side:{-1,1}){
+                    DrawLine(X+Side*19,Y-11,X+Side*19,Y+11,Cyan,2);
+                    DrawLine(X+Side*19,Y-11,X+Side*11,Y-11,Cyan,2);
+                    DrawLine(X+Side*19,Y+11,X+Side*11,Y+11,Cyan,2);
+                }
+                DrawText(FString::Printf(TEXT("%02d / %.0f m"),Pad,Height),Cyan,X+24,Y-9);
+            }
+        }
     }
     const FString Hint=Pilot->TransitHint();
     if(!Hint.IsEmpty())DrawText(Hint,Cyan,28,H-105);
     if(Pilot->NoticeUntil>GetWorld()->GetTimeSeconds()) DrawText(Pilot->Notice,White,28,H-76);
-    DrawText(TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship"),White,28,H-42);
+    DrawText(TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship   F10 Developer"),White,28,H-42);
 }

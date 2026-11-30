@@ -37,13 +37,13 @@ double SmoothRadius(const FVector& N)
     const double Hills = 790.*FMath::Sin(5.*N.Y+3.*N.Z)*FMath::Cos(4.*N.X-2.*N.Z)
         + 230.*FMath::Sin(13.*N.Z+7.*N.X)*FMath::Cos(9.*N.Y);
     // An elongated summit and a neighbouring impact basin near the starting hemisphere.
-    const double Ridge = 5100.*FMath::Exp(-FMath::Square((N.Y-.32)/.13)
+    const double RidgeRelief = 5100.*FMath::Exp(-FMath::Square((N.Y-.32)/.13)
         -FMath::Square((N.Z-.085)/.24)-5.*FMath::Square(N.X-.94));
     const double BasinDistance = FVector::Dist(N,FVector(.89,.42,-.17).GetSafeNormal());
-    const double Basin = -1850.*FMath::Exp(-FMath::Square(BasinDistance/.16))
+    const double BasinRelief = -1850.*FMath::Exp(-FMath::Square(BasinDistance/.16))
         + 680.*FMath::Exp(-FMath::Square((BasinDistance-.19)/.055));
     const double SpawnBlend = FMath::SmoothStep(.045,.15,FVector::Dist(N,FVector::XAxisVector));
-    const double Natural = SurveyTerrain::MeanRadius + 55.*SpawnBlend*(Hills+Ridge+Basin);
+    const double Natural = SurveyTerrain::MeanRadius + 55.*SpawnBlend*(Hills+RidgeRelief+BasinRelief);
     if(N.X<.85) return Natural;
     // Metropolitan valley: level airport and central avenue, then shallow
     // alluvial fans, rolling dunes and distant foothills, measured in metres.

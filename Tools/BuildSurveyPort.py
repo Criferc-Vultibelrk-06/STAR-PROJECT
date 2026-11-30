@@ -1,5 +1,7 @@
 """Run in the full Unreal Editor after building StarProjectEditor."""
 import unreal as u
+from pathlib import Path
+from runpy import run_path
 
 lib = u.EditorAssetLibrary
 level = u.get_editor_subsystem(u.LevelEditorSubsystem)
@@ -61,6 +63,8 @@ return float3(.022,.061,.077)+lamp*pane*smoothstep(.32,.63,seed)*(1.-smoothstep(
     e.recompile_material(mat)
     assert lib.save_loaded_asset(mat,False)
 
+run_path(str(Path(__file__).with_name("BuildStationMaterials.py")))
+
 ground=u.load_asset("/Game/Survey/M_Regolith")
 node=e.get_material_property_input_node(ground,u.MaterialProperty.MP_BASE_COLOR)
 code=node.get_editor_property("code")
@@ -117,6 +121,4 @@ ed.set_level_viewport_camera_info(camera,u.MathLibrary.make_rot_from_xz(u.Vector
 assert level.save_current_level()
 print("MERIDIAN_PORT_SAVED")
 
-from runpy import run_path
-from pathlib import Path
 run_path(str(Path(__file__).with_name("RefineSurfaceMaterials.py")))
