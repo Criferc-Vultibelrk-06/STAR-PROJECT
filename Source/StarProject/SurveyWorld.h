@@ -6,6 +6,7 @@
 class UProceduralMeshComponent;
 class UDirectionalLightComponent;
 class USkyAtmosphereComponent;
+class UVolumetricCloudComponent;
 class UStaticMeshComponent;
 
 // Fixed fine boundaries on both LODs keep neighbouring tiles watertight.
@@ -21,6 +22,7 @@ public:
     void SelectDetail(const FVector& Viewer);
     int32 FineCount() const;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<USkyAtmosphereComponent> Atmosphere;
+    UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UVolumetricCloudComponent> Clouds;
     // Vertical extinction optical depth of suspended dust at the reference surface.
     UPROPERTY(EditAnywhere, Category="Atmosphere", meta=(ClampMin="0", UIMax="1"))
     float DustOpticalDepth = .075f;

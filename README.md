@@ -7,7 +7,7 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 本轮的行星参数、大气模型、城市制作流程与后续里程碑见[四行星星系制作方案](Docs/FourPlanetSystem.md)。在游戏中按住 **V** 可查看当前位置的大气数据，并对比四颗行星在相同海拔、10 km 水平光程上的绿光透射率。
 
-从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本次主城交易所构建的本地入口为 `Build/TradeHall/Windows/StarProject.exe`。
+从 [GitHub Releases](https://github.com/zhanbo1208/STAR-PROJECT/releases) 下载 Windows x64 压缩包，完整解压后运行 `Windows/StarProject.exe`。本次城市、飞船和环境合并构建的本地入口为 `Build/CityVesselCloud/Windows/StarProject.exe`。
 
 | 操作 | 按键 |
 |---|---|
@@ -66,7 +66,7 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 1. 安装 Git LFS，克隆仓库并运行 `git lfs pull`，获取关卡和材质。
 2. 准备 Windows 版 UE 5.8.4、Visual Studio 2022 C++ Build Tools、Windows SDK 和 .NET Framework 4.8 SDK。
 3. 在项目目录运行 `.\BuildEditor.ps1 -EngineRoot '你的 UE_5.8 目录'`。用对应的 Unreal Editor 打开根目录的 `StarProject.uproject`，默认关卡为 `/Game/Survey/SurveySystem`。
-4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/MeridianIntegrated"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
+4. 运行 `.\PackageWindows.ps1 -EngineRoot '你的 UE_5.8 目录'` 生成 Windows Development 包。使用 `-ArchiveDirectory "$PWD/Build/CityVesselCloud"` 可指定本轮试玩包目录。脚本在 Build 下创建临时工程入口，通过目录联接读取源码和资产。
 5. 在 UE 自动化测试窗口运行 `StarProject` 分组，或启动 Development 游戏时传入 `-ExecCmds="Automation RunTests StarProject." -TestExit="Automation Test Queue Empty"`。
 
 跨进程读档验证可运行 `Tools/TestCheckpointRestart.ps1`。它依次在港口、野外和高空执行保存退出与重新启动，使用独立测试槽位。
@@ -96,3 +96,9 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
 This project is currently dominated by CODEX (CHATGPT 6.2 Astra). Please pay attention
+
+## 撞击盆地云层
+
+Meridian 的行星体积云以平均地表为基准，云底 3 km，云顶 7 km。天空组件的底球比平均地表低 2 km，因此组件中的云底为 5 km。云使用连续的三维世界坐标噪声，由恒星向地表投下云影。40 km 是本次飞越的游戏卡门线，穿越时保持同一套天空和云渲染。盆地坐标约南纬 10°、东经 25°。驾驶时按住 V 可读基准海拔。
+
+在 Windows Development 包上运行 `./Tools/TestBasinCloud.ps1 -Film`。测试从盆地接地位置用驾驶输入升空，再用可重复的镜头轨迹拍摄从地面至 1,100 km 的过程。性能测试在相同输出分辨率下依次关闭和开启云，逐帧写入游戏 Saved/CloudTraverse/timings.csv；录像采帧单独运行。云影对照固定在云底下方俯视同一处地面，分别记录零地表云影强度与正常强度。
