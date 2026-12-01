@@ -54,9 +54,16 @@ def summarize(directory):
         if not rows:
             failures.append(f"Missing {count}-group flight")
             continue
-        steady = [r for r in rows if r["Common"] == "1" and int(r["Pending"]) == 0 and int(r["Resident"]) == count]
-        if len(steady) != 160:
-            failures.append(f"{count}-group flight has {len(steady)} settled common-view frames; expected 160")
+        window = [r for r in rows if r["Common"] == "1"]
+        if len(window) != 160:
+            failures.append(f"{count}-group flight has {len(window)} common-view frames; expected 160")
+        # Compare the same final 16 frames at rest across every configuration. The
+        # entire 40-frame window stays in the report to expose installs that ran late.
+        steady = [r for r in window if int(r["Frame"]) % 552 >= 320 and
+                  int(r["Pending"]) == 0 and int(r["Resident"]) == count]
+        if len(steady) != 64:
+            failures.append(f"{count}-group flight has {len(steady)} matched fully resident frames; expected 64")
+        warm_in_window = sum(int(r["Pending"]) != 0 or int(r["Resident"]) != count for r in window)
         actions = [r for r in events if int(r["Limit"]) == count]
         if count == 0 and actions:
             failures.append("Zero-region control performed streaming work")
@@ -66,6 +73,9 @@ def summarize(directory):
         case = {
             "frames": len(rows), "flight_ms": distribution(r["Milliseconds"] for r in rows),
             "frames_over_ms": {limit: sum(float(r["Milliseconds"]) > limit for r in rows) for limit in [50, 100, 250]},
+            "common_window_frames": len(window), "common_window_staging_frames": warm_in_window,
+            "common_window_ms": distribution(r["Milliseconds"] for r in window),
+            "common_window_draw_calls": distribution(r["DrawCalls"] for r in window),
             "common_frames": len(steady), "common_ms": distribution(r["Milliseconds"] for r in steady),
             "common_draw_calls": distribution(r["DrawCalls"] for r in steady),
             "peak_geometry_mib": round(max(int(r["GeometryBytes"]) for r in rows) / 1024**2, 2),

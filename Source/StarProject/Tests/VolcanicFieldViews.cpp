@@ -77,7 +77,7 @@ bool SaveNativeProbes(AVolcanicFieldScene& Site, const FView& View, const FStrin
                 || Pixel.X>Width-5 || Pixel.Y>Height-5) continue;
             FHitResult Hit;
             if (!Site.GetWorld()->LineTraceSingleByChannel(Hit,View.Eye,At+(At-View.Eye).GetSafeNormal()*5000.,
-                ECC_GameTraceChannel1,Query) || FVector::Distance(Hit.ImpactPoint,At)>100.
+                ECC_Visibility,Query) || FVector::Distance(Hit.ImpactPoint,At)>100.
                 || Hit.GetActor()!=&Site || (Hit.GetComponent()==Site.SurfaceMesh())!=InCell) continue;
             Csv += FString::Printf(TEXT("%s,%d,%d,%.2f,%.2f\n"),InCell?TEXT("Cell"):TEXT("Surrounding"),
                 FMath::RoundToInt(Pixel.X),FMath::RoundToInt(Pixel.Y),M.X,M.Y);
