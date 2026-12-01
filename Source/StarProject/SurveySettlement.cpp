@@ -41,9 +41,20 @@ double DialAngle(double PressurePa)
 }
 }
 
+// Unity builds can place this file beside SurveyPort.cpp, whose anonymous layer enum
+// reuses names such as Steel and Count. Block-scope using-declarations take precedence
+// over both, where a using-directive would leave the names ambiguous.
+#define USING_MERIDIAN_SITE_PARTS \
+    using MeridianSites::EPart; using MeridianSites::Stone; using MeridianSites::Shell; \
+    using MeridianSites::Bronze; using MeridianSites::Glass; using MeridianSites::Steel; \
+    using MeridianSites::Pipe; using MeridianSites::Luminaire; using MeridianSites::Marking; \
+    using MeridianSites::Core; using MeridianSites::CoreBand; using MeridianSites::Label; \
+    using MeridianSites::Count; using MeridianSites::Finishes; using MeridianSites::DialCenter; \
+    using MeridianSites::DialAngle;
+
 ASurveySettlement::ASurveySettlement()
 {
-    using namespace MeridianSites;
+    USING_MERIDIAN_SITE_PARTS
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("SiteOrigin")));
     RootComponent->SetMobility(EComponentMobility::Static);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube"));
@@ -196,7 +207,7 @@ void ASurveySettlement::OnConstruction(const FTransform& Transform)
     Super::OnConstruction(Transform);
     SurveyGeologyMesh::LoadSection(*Specimen, TEXT("MeridianVentifact.obj"), false);
     UpdateGauge();
-    using namespace MeridianSites;
+    USING_MERIDIAN_SITE_PARTS
     TArray<FTransform> Parts[Count];
     // Metres, referenced to each site's surveyed tangent plane. Meshes are one metre.
     auto Box = [&](EPart Part, double X, double Y, double Base, double W, double D, double H)
@@ -333,3 +344,5 @@ void ASurveySettlement::OnConstruction(const FTransform& Transform)
         if (!Parts[I].IsEmpty()) SiteMeshes[I]->AddInstances(Parts[I], false, false, false);
     }
 }
+
+#undef USING_MERIDIAN_SITE_PARTS
