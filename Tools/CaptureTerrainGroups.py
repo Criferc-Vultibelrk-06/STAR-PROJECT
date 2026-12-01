@@ -23,6 +23,25 @@ def spawn(cls, pos=None, rot=None):
     return actors.spawn_actor_from_class(cls, pos or V(), rot or ue.Rotator(), transient=True)
 
 
+def finish_png(path):
+    # Some UE 5.8 exports retain scratch-buffer bytes after the final PNG chunk.
+    data = path.read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError(f"Invalid PNG signature: {path}")
+    offset = 8
+    while offset + 12 <= len(data):
+        size = int.from_bytes(data[offset:offset + 4], "big")
+        kind = data[offset + 4:offset + 8]
+        offset += size + 12
+        if offset > len(data):
+            break
+        if kind == b"IEND" and size == 0:
+            if offset < len(data):
+                path.write_bytes(data[:offset])
+            return
+    raise RuntimeError(f"Incomplete PNG export: {path}")
+
+
 # Shared mesa, site 0 in the seed-1403 body frame (see the Sampling automation).
 up = unit(V(.281885831, .959443921, .002782138))
 east = unit(V(-up.y, up.x, 0.))
@@ -58,13 +77,16 @@ def set_view(i, view):
     if view == "Globe":
         aim = V()
         eye = (up + east * .25 + north * .13) * (radius * 3)
+        rotation = ue.MathLibrary.find_look_at_rotation(eye, aim)
         width = radius * 3.42
     else:
-        aim = up * (radius * .96)
+        aim = up * (radius * 1.015)
         eye = (up * 1.34 + east * .75 - north * .16) * radius
+        # Align screen vertical with the mesa's local up, even on the equator.
+        rotation = ue.MathLibrary.make_rot_from_xz(aim - eye, up)
         width = radius * 1.05
     cap.set_editor_property("ortho_width", width)
-    camera.set_actor_location_and_rotation(eye, ue.MathLibrary.find_look_at_rotation(eye, aim), False, True)
+    camera.set_actor_location_and_rotation(eye, rotation, False, True)
 
 
 def finish():
@@ -78,13 +100,20 @@ def tick(_dt):
         i, view = captures[capture_index]
         if frame == 0:
             set_view(i, view)
+        elif frame == 4:
+            # Submit this procedural mesh and material before waiting on the shader jobs.
+            cap.capture_scene()
+        elif frame == 24:
+            ue.AutomationLibrary.finish_loading_before_screenshot()
         elif frame == 90:
             cap.capture_scene()
         elif frame == 96:
             name = presets[i][0] + view + ".png"
+            middle = ue.RenderingLibrary.read_render_target_pixel(world, target, 576, 384)
+            if middle.r - middle.b < 4:
+                raise RuntimeError(f"{name} lacks the warm body material at the view centre: {middle}")
             ue.RenderingLibrary.export_render_target(world, target, str(output), name)
-            if not (output / name).stat().st_size:
-                raise RuntimeError(f"Empty capture {name}")
+            finish_png(output / name)
             ue.log(f"Captured {name}")
             capture_index += 1
             if capture_index == len(captures):
