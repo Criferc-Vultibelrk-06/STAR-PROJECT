@@ -1,4 +1,4 @@
-#include "Misc/AutomationTest.h"
+﻿#include "Misc/AutomationTest.h"
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/VolcanicFieldScene.h"
@@ -43,6 +43,9 @@ bool FVolcanicRockContact::RunTest(const FString&)
             if (P.Z < Cut) Lower.Add(P);
         }
         if (!TestTrue(TEXT("Model has a lower shell"),!Lower.IsEmpty())) return false;
+        // Long radial rays remain valid on steep scarps where adjacent vertices
+        // on the lower shell can be well above the lowest supported vertex.
+        const double Reach = FMath::Max(2000.,Bounds.GetSize().Size()*4.);
         double Highest = -DBL_MAX, Deepest = DBL_MAX;
         constexpr int32 Count = 48;
         for (int32 K = 0; K < Count; ++K)
@@ -55,8 +58,12 @@ bool FVolcanicRockContact::RunTest(const FString&)
                 const FVector W = Pose.TransformPosition(P);
                 const FVector Up = W.GetSafeNormal();
                 FHitResult Hit;
-                if (!Site->SurfaceMesh()->LineTraceComponent(Hit,W+Up*150.,W-Up*150.,Params))
-                    return TestTrue(TEXT("Rock sole above a terrain facet"),false);
+                if (!Site->SurfaceMesh()->LineTraceComponent(Hit,W+Up*Reach,W-Up*Reach,Params))
+                {
+                    AddError(FString::Printf(TEXT("%s instance %d lower-shell ray missed terrain at %s (radius %.3f cm, reach %.1f cm)"),
+                        *Model->GetName(),K,*W.ToString(),W.Size(),Reach));
+                    return false;
+                }
                 Closest = FMath::Min(Closest,(W-Hit.ImpactPoint).Dot(Up));
             }
             Highest = FMath::Max(Highest,Closest);

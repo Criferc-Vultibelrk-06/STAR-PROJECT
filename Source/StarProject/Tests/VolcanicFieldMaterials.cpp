@@ -24,7 +24,10 @@ bool FVolcanicFieldMaterials::RunTest(const FString&)
 
     for (bool bNear : {false,true})
     {
+        Field->UpdateFieldDetail(Field->SitePosition(27400.,15350.,bNear ? 10. : 16000.));
         auto* Mesh = Field->MeshForDetail(bNear);
+        if (!TestTrue(TEXT("The selected material LOD is visible and colliding"),Mesh==Field->SurfaceMesh() &&
+            Mesh->IsVisible() && Mesh->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)) return false;
         const auto* Volcanic = Mesh->GetProcMeshSection(0);
         const auto* Stock = Mesh->GetProcMeshSection(1);
         const auto* Mixed = Mesh->GetProcMeshSection(2);
@@ -101,8 +104,15 @@ bool FVolcanicFieldMaterials::RunTest(const FString&)
                 FHitResult Hit; double Coverage, Slope;
                 if (!Mesh->LineTraceComponent(Hit,Reference+Above,Reference-Above,Query) ||
                     !VolcanicFieldMaterialHit::Read(*Mesh,Hit,Coverage,Slope))
-                { AddError(TEXT("Authored apron transect missed a submitted face")); return false; }
+                {
+                    AddError(FString::Printf(TEXT("%s authored apron ray %d at E %.2f N %.2f m missed a submitted face (index %d)"),
+                        bNear?TEXT("near"):TEXT("far"),I,M.X,M.Y,Hit.FaceIndex));
+                    return false;
+                }
                 MaxError=FMath::Max(MaxError,FMath::Abs(Coverage-Field->VolcanicCoverage(M)));
+                if (I==0 || I==10 || I==20)
+                    AddInfo(FString::Printf(TEXT("%s E %.2f N %.2f m: face %d, analytical coverage %.5f, rendered %.5f, slope %.2f degrees"),
+                        bNear?TEXT("near"):TEXT("far"),M.X,M.Y,Hit.FaceIndex,Field->VolcanicCoverage(M),Coverage,Slope));
             }
             TestTrue(TEXT("99%-1% native fade spans the authored apron"),Width>300. && Width<850.);
             TestTrue(TEXT("Both LODs follow the analytic material coverage within 3%"),MaxError<.03);
