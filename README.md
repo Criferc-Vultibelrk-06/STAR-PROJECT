@@ -93,6 +93,10 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 
 构建并扩充主城内部互动面积，建立城市内部交通网络以及站内交通，合并自然模型（玄武岩露头、风蚀岩模型等）
 
+## 更新0.7.0
+
+优化城市建筑安排，材质以及建筑风格。大气系统更新，添加云雾。
+
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
 This project is currently dominated by CODEX (CHATGPT 6.2 Astra). Please pay attention
