@@ -9,9 +9,9 @@
 
 namespace
 {
-enum ELayer { Concrete,Glass,Alloy,Bronze,Asphalt,IceLight,AmberLight,Paint,Drum,Mast,Shell,Dome,BlockDeck,Terrazzo,Enamel,Steel,Pane,Rubber,RoutePylon,LayerCount };
-const TCHAR* const PortComponentNames[]={TEXT("Concrete"),TEXT("Glass"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("Drum"),TEXT("Mast"),TEXT("Shell"),TEXT("Dome"),TEXT("BlockDeck"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon")};
-const TCHAR* const Materials[]={TEXT("CastStone"),TEXT("CivicFacade"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("CivicFacade"),TEXT("Alloy"),TEXT("ZincCladding"),TEXT("Canopy"),TEXT("Plaza"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon")};
+enum ELayer { Concrete,Glass,Alloy,Bronze,Asphalt,IceLight,AmberLight,Paint,Drum,Mast,Shell,Dome,BlockDeck,Terrazzo,Enamel,Steel,Pane,Rubber,RoutePylon,CivicBeacon,MarketBeacon,HomeBeacon,Ceramic,Solar,PorcelainRing,LeafBlade,LeafVein,PalmBark,LayerCount };
+const TCHAR* const PortComponentNames[]={TEXT("Concrete"),TEXT("Glass"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("Drum"),TEXT("Mast"),TEXT("Shell"),TEXT("Dome"),TEXT("BlockDeck"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon"),TEXT("CivicBeacon"),TEXT("MarketBeacon"),TEXT("HomeBeacon"),TEXT("Ceramic"),TEXT("Solar"),TEXT("PorcelainRing"),TEXT("LeafBlade"),TEXT("LeafVein"),TEXT("PalmBark")};
+const TCHAR* const Materials[]={TEXT("CastStone"),TEXT("CivicFacade"),TEXT("Alloy"),TEXT("Bronze"),TEXT("Asphalt"),TEXT("IceLight"),TEXT("AmberLight"),TEXT("Paint"),TEXT("SolarRibbon"),TEXT("Alloy"),TEXT("ZincCladding"),TEXT("SolarRibbon"),TEXT("Plaza"),TEXT("Terrazzo"),TEXT("Enamel"),TEXT("Steel"),TEXT("Pane"),TEXT("Rubber"),TEXT("RoutePylon"),TEXT("CivicBeacon"),TEXT("MarketBeacon"),TEXT("HomeBeacon"),TEXT("PolarCeramic"),TEXT("SolarRibbon"),TEXT("PolarCeramic"),TEXT("LeafBlade"),TEXT("LeafVein"),TEXT("PalmBark")};
 // East, north and elevation are in metres in the airport tangent frame.
 double Ground(double East,double North)
 {
@@ -87,11 +87,11 @@ ASurveyPort::ASurveyPort()
     {
         auto* L=CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(PortComponentNames[I]);
         L->SetupAttachment(RootComponent);
-        L->SetStaticMesh(I==Dome?Sphere.Object:(I==Drum || I==Mast)?Cylinder.Object:Box.Object);
+        L->SetStaticMesh((I==Dome || I==LeafBlade || I==LeafVein)?Sphere.Object:(I==Drum || I==Mast || I==PorcelainRing || I==PalmBark)?Cylinder.Object:Box.Object);
         L->SetMobility(EComponentMobility::Static);
         L->SetCollisionProfileName(TEXT("BlockAll"));
         L->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Block);
-        if(I==Paint || I==IceLight || I==AmberLight) L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if(I==Paint || I==IceLight || I==AmberLight || (I>=CivicBeacon && I<=HomeBeacon) || I==LeafBlade || I==LeafVein) L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         L->SetCanEverAffectNavigation(false);
         DistrictGeometry.Add(L);
 
@@ -285,8 +285,12 @@ void ASurveyPort::BuildDistricts()
         const bool Commons=(Col%6==0 && Row%5==1) || (Col==0 && Row==-1);
         if(Commons && Roof>G+215.){
             Pave();
-            Block(Drum,X,Y,G-1,142,142,4);
-            Block(Dome,X,Y,G-24,131,131,R<=.88?228.:84.);
+            const double Height=R<=.88?204.:60.;
+            const double Cap=Height*.40,Spring=G+Height-Cap;
+            Block(Drum,X,Y,G-1,133.,133.,Spring-G+1.);
+            Block(Dome,X,Y,Spring-Cap,131.,131.,2.*Cap);
+            for(double T:{.84,.93,.985})
+                Block(PorcelainRing,X,Y,G+(Spring-G)*T,135.,135.,2.0);
             for(int S:{-1,1})Block(Shell,X+S*73,Y,G,20,38,R<=.88?158.:26.);
             continue;
         }
@@ -303,24 +307,36 @@ void ASurveyPort::BuildDistricts()
             const double H=FMath::Min(Typical,Roof-Z-11.);
             if(H<Typical*.7)continue;
             Developed=true;
-            if(Sector==2 && R>.3){
-                Block(Concrete,E,N,Z-2,W+9,D+8,6);
-                Block(Drum,E,N,Z+4,W,D,H*.73);
-                Block(Dome,E,N,Z+H*.73,W*1.02,D*1.02,8.);
-            }else{
-                Block(Concrete,E,N,Z-2,W+6,D+6,7);
-                Block(Glass,E,N,Z+5,W,D,H*.72);
-                Block(Shell,E,N,Z+5+H*.72,W+2,D+2,1.5);
-                Block(Glass,E+1,N,Z+6.5+H*.72,W*.78,D*.83,H*.28);
-                Block(Shell,E+1,N,Z+6.5+H,W*.83,D*.9,1.8);
-                if(FMath::Abs(Col)<=3 && FMath::Abs(Row)<=2){
-                    for(int Sign:{-1,1}){
-                        Block(Steel,E+Sign*W*.47,N-D*.497,Z+5,.33,.53,H*.72);
-                        Block(Enamel,E+Sign*W*.22,N-D*.52,Z+3.2,W*.24,1.15,.24);
-                    }
-                    Block(Alloy,E+W*.18,N,Z+H+8.31,W*.24,D*.20,1.8);
+            const int Form=FMath::Abs(Col*17+Row*11+B*7)%7;
+            const double Height=H*(.62+.38*(.5+.5*FMath::Cos(Col*.85+Row*.64+B*2.3)));
+            Block(Concrete,E,N,Z-2,W+5,D+5,6);
+            // A glazed occupied podium sits under each of the three tower silhouettes.
+            Block(Glass,E,N,Z+4,W*.95,D*.95,4.6);
+            Block(Ceramic,E,N,Z+8.6,W+3,D+3,1.8);
+            const double Base=Z+10.4, Rise=FMath::Max(12.,Height-17.);
+            if(Form==0 && Core>.45){
+                // Split shafts and a bridging crown leave a real slot through the tower.
+                for(int S:{-1,1}){
+                    Beam(Ceramic,{E+S*W*.36,N,Base},{E+S*W*.25,N,Base+Rise*.84},D*.85,W*.23);
+                    Beam(Solar,{E+S*W*.36,N-D*.43,Base+3.},{E+S*W*.25,N-D*.43,Base+Rise*.84},1.3,W*.105);
                 }
-                if(Core>.55)Block(Alloy,E-W*.48,N+D*.38,Z+5,2.4,3.2,H*.86);
+                Block(Solar,E,N,Base+Rise*.78,W*.62,D*.80,Rise*.12);
+                Block(Ceramic,E,N,Base+Rise*.90,W*.68,D*.84,Rise*.06);
+            }else if(Form<3){
+                Block(Drum,E,N,Base,W,D,Rise*.80);
+                Block(Dome,E,N,Base+Rise*.80-2.,W,D,4.);
+                for(double T:{.20,.49,.76})Block(PorcelainRing,E,N,Base+Rise*T,W+1.3,D+1.3,2.2);
+                Block(PorcelainRing,E,N,Base+Rise*.80+1.8,W*.64,D*.64,3.);
+                Block(Mast,E+W*.12,N,Base+Rise*.80+4.8,.75,.75,Rise*.12);
+            }else{
+                Block(Solar,E,N,Base,W,D,Rise*.72);
+                for(int S:{-1,1})
+                    Block(Ceramic,E+S*W*.475,N+D*.19,Base,W*.078,D*.60,Rise*.74);
+                Block(Shell,E,N,Base+Rise*.72,W+1.,D+1.,1.3);
+                Block(Solar,E-W*.07,N,Base+Rise*.72+1.3,W*.73,D*.86,Rise*.19);
+                Block(Ceramic,E-W*.07,N,Base+Rise*.91+1.3,W*.79,D*.90,2.1);
+                if(Form==5)Beam(Ceramic,{E-W*.40,N+D*.38,Base+Rise*.84},{E+W*.27,N+D*.38,Base+Rise*.99},2.2,2.);
+                if(Form==6)Block(Mast,E-W*.19,N,Base+Rise*.91+3.3,.9,.9,Rise*.07);
             }
         }
         if(Developed)Pave();

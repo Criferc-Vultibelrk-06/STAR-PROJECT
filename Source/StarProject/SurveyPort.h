@@ -37,6 +37,9 @@ public:
     int NearbyInteriorStop(FVector World) const;
     int ClosestTerminal(FVector World,double& Metres) const;
     FVector StopEye(int Index) const;
+    TArray<FVector> PromenadeRoute() const;
+    FVector TradeHallLocal() const;
+    FTransform ExchangeFrame() const;
     int CivicStreetStop() const {
         return InteriorStops.IndexOfByPredicate([](const FInteriorStop& Stop){
             return Stop.Network == TEXT("HubLift") && Stop.Label == TEXT("Civic street entrance");

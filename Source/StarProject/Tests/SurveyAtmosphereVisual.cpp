@@ -49,11 +49,11 @@ bool FSurveyAtmosphereVisual::RunTest(const FString&)
     };
     const double R=SurveyTerrain::MeanRadius;
     const FVector Sun=Star->GetActorLocation().GetSafeNormal();
-    const FVector Across=FVector::CrossProduct(FVector::ZAxisVector,Sun).GetSafeNormal();
-    const FVector Orbit=(Across+.45*Sun).GetSafeNormal()*R*2.7;
+    const FVector SolarTangent=FVector::CrossProduct(FVector::ZAxisVector,Sun).GetSafeNormal();
+    const FVector Orbit=(SolarTangent+.45*Sun).GetSafeNormal()*R*2.7;
     Frame(TEXT("MeridianAtmosphereOrbit.png"),Orbit,-Orbit,FVector::ZAxisVector);
-    const FVector Limb=Across*(R+140.e5);
-    Frame(TEXT("MeridianAtmosphereLimb.png"),Limb,Sun-.36*Across,Across);
+    const FVector Limb=SolarTangent*(R+140.e5);
+    Frame(TEXT("MeridianAtmosphereLimb.png"),Limb,Sun-.36*SolarTangent,SolarTangent);
     const FVector Approach=FVector(R+300000.,-500000.,-80000.);
     Frame(TEXT("MeridianAtmosphereApproach.png"),Approach,FVector(R,0.,0.)-Approach,FVector::XAxisVector);
     Delay(.1f,[=]{PC->SetViewTarget(Previous); if (Hud) Hud->bShowHUD=bShowHud; Camera->Destroy();});

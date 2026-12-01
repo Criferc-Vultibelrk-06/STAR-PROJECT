@@ -39,7 +39,8 @@ public:
         Root->AddSlot().AutoHeight()[SNew(SButton).Text(FText::FromString(TEXT("Close   [Esc / F10]"))).OnClicked_Lambda([this]{Pilot->CloseNavigation();return FReply::Handled();})];
         auto* Port=Args._Port;
         if(Port){
-            auto Add=[&](const FString& Name,const FVector& Eye){Destinations.Emplace(Name,Eye);};
+            auto Add=[&](const FString& Name,const FVector& Eye,FVector Facing=FVector::ZeroVector){Destinations.Add({Name,Eye,Facing});};
+            Add(TEXT("Geological Exchange / survey desk"),Port->ExchangeFrame().TransformPosition({0,0,185.}));
             Add(TEXT("Civic express platform"),Port->StationExit(true));
             Add(TEXT("Airport express platform"),Port->StationExit(false));
             for(int I=0;I<Port->Stops().Num();++I){
@@ -47,6 +48,13 @@ public:
                 Add(Stop.Network.ToString().StartsWith(TEXT("Metro"))?Stop.Network.ToString()+TEXT(" / ")+Stop.Label:Stop.Label,Port->StopEye(I));
                 if(Stop.Label==TEXT("Trade skywalk")){
                     auto At=[&](FVector Offset){return Port->GetActorTransform().TransformPosition((Stop.Local+FVector(Offset.Y,Offset.X,Offset.Z)+FVector(0,0,1.75))*100.);};
+                    Add(TEXT("Market arrival / skywalk entrance"),At({365.,0,0}),Port->GetActorRightVector());
+                    const auto Street=Port->PromenadeRoute();
+                    for(bool First:{true,false}){
+                        const FVector Landing=First?Street[2]:Street[Street.Num()-3];
+                        Add(First?TEXT("Exhibition Square"):TEXT("Assembly Garden"),
+                            Port->GetActorTransform().TransformPosition((Landing+FVector(0,0,1.75))*100.));
+                    }
                     Add(TEXT("Meridian Exchange / trade dome"),At({580,0,0}));
                     Add(TEXT("Forum 01 / exhibitions"),At({475,-405,0}));
                     Add(TEXT("Forum 02 / assembly"),At({685,-405,0}));
@@ -73,14 +81,15 @@ private:
         if(!List)return;
         List->ClearChildren();
         for(const auto& Entry:Destinations){
-            if(!Entry.Key.Contains(Filter))continue;
-            const FVector Eye=Entry.Value;
-            List->AddSlot()[SNew(SButton).Text(FText::FromString(Entry.Key)).OnClicked_Lambda([this,Eye]{
-                Pilot->TeleportDeveloper(Eye);Pilot->CloseNavigation();return FReply::Handled();})];
+            if(!Entry.Label.Contains(Filter))continue;
+            const FVector Eye=Entry.Eye,Facing=Entry.Facing;
+            List->AddSlot()[SNew(SButton).Text(FText::FromString(Entry.Label)).OnClicked_Lambda([this,Eye,Facing]{
+                Pilot->TeleportDeveloper(Eye,Facing);Pilot->CloseNavigation();return FReply::Handled();})];
         }
     }
     TWeakObjectPtr<ASurveyPawn> Pilot;
-    TArray<TPair<FString,FVector>> Destinations;
+    struct FDestination { FString Label; FVector Eye,Facing; };
+    TArray<FDestination> Destinations;
     TSharedPtr<SScrollBox> List;
     TSharedPtr<STextBlock> Message;
 };
@@ -98,17 +107,18 @@ void ASurveyPawn::CancelTransit()
 {
     TravelTarget=INDEX_NONE;TravelTime=0.;bRiding=false;
 }
-void ASurveyPawn::TeleportDeveloper(FVector Eye)
+void ASurveyPawn::TeleportDeveloper(FVector Eye,FVector Facing)
 {
     if(!Port || !IsValid(Ship) || Eye.ContainsNaN())return;
-    if(bFlying){
+    if(bFlying || bInCabin){
         const FVector Pad=Port->PadPosition(0),Up=Pad.GetSafeNormal();
         Ship->SetActorLocationAndRotation(Pad+Up*220.,FRotationMatrix::MakeFromZX(Up,Port->GetActorForwardVector()).Rotator());
     }
     CancelTransit();
-    bFlying=false;Ship->SetActorHiddenInGame(false);JumpSpeed=0.;VerticalSpeed=0.;Pitch=0.;
+    FlightTilt=FRotator::ZeroRotator;
+    bFlying=false;bInCabin=false;SetLaddersDeployed(true);Camera->SetRelativeLocation(FVector::ZeroVector);JumpSpeed=0.;VerticalSpeed=0.;Pitch=0.;
     const FVector Up=Eye.GetSafeNormal();
-    Heading=FVector::VectorPlaneProject(Port->GetActorForwardVector(),Up).GetSafeNormal();
+    Heading=FVector::VectorPlaneProject(Facing.IsNearlyZero()?Port->GetActorForwardVector():Facing,Up).GetSafeNormal();
     Camera->SetRelativeRotation(FRotator::ZeroRotator);
     SetActorLocationAndRotation(Eye,FRotationMatrix::MakeFromZX(Up,Heading).Rotator());
     Report(TEXT("Teleported"));
@@ -119,5 +129,6 @@ void ASurveyPawn::ResetDeveloperPosition()
     const FVector Pad=Port->PadPosition(0),Up=Pad.GetSafeNormal();
     TeleportDeveloper(Pad+Up*175.-Port->GetActorForwardVector()*600.);
     Ship->SetActorLocationAndRotation(Pad+Up*220.,GetActorRotation());
+    SetActorLocation(Pad+Up*175.+Ship->GetActorForwardVector()*220.+Ship->GetActorRightVector()*460.);
     Report(TEXT("Pilot and ship returned to Hangar 01"));
 }

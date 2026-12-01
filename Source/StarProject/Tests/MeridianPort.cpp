@@ -49,6 +49,22 @@ bool FMeridianPort::RunTest(const FString&)
             Built.Add(FIntPoint(FMath::RoundToInt((P.X-Port->CityStation)/200.),FMath::RoundToInt(P.Y/200.)));
         }
     }
+    auto* Caps=CastChecked<UHierarchicalInstancedStaticMeshComponent>(Port->GetDefaultSubobjectByName("Dome"));
+    auto* Drums=CastChecked<UHierarchicalInstancedStaticMeshComponent>(Port->GetDefaultSubobjectByName("Drum"));
+    TMap<FIntPoint,FTransform> Supports;
+    auto CentreKey=[](const FTransform& T){return FIntPoint(FMath::RoundToInt(T.GetLocation().X),FMath::RoundToInt(T.GetLocation().Y));};
+    for(int I=0;I<Drums->GetInstanceCount();++I){
+        FTransform T;Drums->GetInstanceTransform(I,T);Supports.Add(CentreKey(T),T);
+    }
+    for(int I=0;I<Caps->GetInstanceCount();++I){
+        FTransform T;Caps->GetInstanceTransform(I,T);
+        const auto* Drum=Supports.Find(CentreKey(T));
+        if(!Drum || FMath::Abs(Drum->GetLocation().Z+Drum->GetScale3D().Z*50.-T.GetLocation().Z)>2. ||
+            Drum->GetScale3D().X+.02<T.GetScale3D().X || Drum->GetScale3D().Y+.02<T.GetScale3D().Y){
+            AddError(FString::Printf(TEXT("Unseated background dome %d"),I));return false;
+        }
+    }
+    AddInfo(FString::Printf(TEXT("Verified %d background dome bearings"),Caps->GetInstanceCount()));
     if(!TestNotNull(TEXT("Authored developed parcels"),Decks)) return false;
     double Area=0.,First=1.e9;
     TSet<FIntPoint> Seen;

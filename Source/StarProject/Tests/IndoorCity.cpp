@@ -2,6 +2,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../SurveyMode.h"
 #include "../SurveyPort.h"
+#include "../SurveyWorld.h"
+#include "Components/DirectionalLightComponent.h"
 #include "../SurveyTerrain.h"
 #include "EngineUtils.h"
 #include "Engine/GameViewportClient.h"
@@ -58,6 +60,23 @@ bool FIndoorCity::RunTest(const FString&)
         const double Above=(World(Centre).Size()-SurveyTerrain::GroundRadius(N))*.01;
         TestTrue(TEXT("Occupied dome deck clears terrain by the added podium height"),Above>=Port->PodiumRise);
         const double Radius=Centre.X==H.X?210.:(Centre.Y<H.Y+580.?91.:96.);
+        for(int Rib=0;Rib<12;++Rib){
+            const double Angle=2.*PI*Rib/12.;
+            const FVector Radial(FMath::Sin(Angle),FMath::Cos(Angle),0.);
+            const bool TradeDome=Radius==210.,FirstForum=Radius==91.;
+            const bool ForumAisle=TradeDome && (Rib==8 || Rib==10);
+            const bool Door=TradeDome?(Rib==6 || ForumAisle):FirstForum?(Rib==3 || Rib==9):(Rib==3 || Rib==0);
+            FVector Seat=Centre+Radial*Radius;
+            if(Door)Seat+=FVector(-Radial.Y,Radial.X,0)*(ForumAisle?7.2:5.85);
+            for(double Z:{.6,4.5,8.4}){
+                FHitResult Column;
+                FVector P=Seat+FVector(0,0,Z);
+                auto* Steel=Cast<UPrimitiveComponent>(Port->GetDefaultSubobjectByName(TEXT("Steel")));
+                if(!Steel || !Steel->LineTraceComponent(Column,World(P+Radial*2.),World(P-Radial*2.),FCollisionQueryParams{})){
+                    AddError(FString::Printf(TEXT("Disconnected dome pier, radius %.0f rib %d at %.1fm"),Radius,Rib,Z));break;
+                }
+            }
+        }
         const bool Found=W->LineTraceSingleByChannel(Stone,World(Centre+FVector(Radius+3.,0,-7.)),World(Centre+FVector(Radius-3.,0,-7.)),ECC_GameTraceChannel1);
         TestTrue(TEXT("Podium directly supports the dome deck"),Found && Stone.GetComponent()->GetFName()=="Concrete");
     }
@@ -83,6 +102,33 @@ bool FIndoorCity::RunTest(const FString&)
     TestTrue(TEXT("Exchange is starboard of the airport approach"),(H+FVector(0,580.,0)).Y>Port->RailPoint(Port->Spans).Y);
     Ramp(H+FVector(-496.,475.,0),{-1,0,0},720.);
     Ramp(H+FVector(-405.,781.,0),{0,1,0},720.);
+    const FVector TradingFloor=Port->TradeHallLocal();
+    const FVector Entry=TradingFloor-FVector(0,208.,0),Desk=TradingFloor+FVector(22.,-38.,0);
+    FHitResult LandmarkHit;
+    FCollisionQueryParams LandmarkSight;
+    LandmarkSight.bTraceComplex=true;
+    if(auto* Glazing=Cast<UPrimitiveComponent>(Port->GetDefaultSubobjectByName(TEXT("ContinuousGlazing"))))
+        LandmarkSight.AddIgnoredComponent(Glazing);
+    if(W->LineTraceSingleByChannel(LandmarkHit,World(Entry+FVector(0,0,1.72)),
+        World(Desk+FVector(0,-.6,13.)),ECC_Visibility,LandmarkSight))
+        AddError(FString::Printf(TEXT("Market arrival view of crystal blocked by %s"),*GetNameSafe(LandmarkHit.GetComponent())));
+    Walk(Entry,Desk+FVector(2.5,-7.,0));Walk(Desk+FVector(2.5,-7.,0),Desk+FVector(2.5,0,0));
+    Walk(Desk+FVector(2.5,0,0),Desk);Walk(Desk,Desk+FVector(-2.,-1.,0));
+    Walk(Desk+FVector(-2.,-1.,0),Desk+FVector(-2.,-7.,0));
+    Walk(Desk+FVector(-2.,-7.,0),TradingFloor-FVector(0,45.,0));
+    Walk(H+FVector(-405.,475.,0),H+FVector(-496.,475.,0));
+    const auto Promenade=Port->PromenadeRoute();
+    TestTrue(TEXT("Street links both forum ramp toes"),Promenade.Num()>2 &&
+        FVector::Dist2D(Promenade[0],H+FVector(-1216.,475.,0))<.01 &&
+        FVector::Dist2D(Promenade.Last(),H+FVector(-405.,1501.,0))<.01);
+    double StreetLength=0.;
+    for(int I=1;I<Promenade.Num();++I){
+        StreetLength+=FVector::Dist(Promenade[I-1],Promenade[I]);
+        Walk(Promenade[I-1],Promenade[I]);
+        TestTrue(TEXT("Continuous pedestrian street grade"),FMath::Abs(Promenade[I].Z-Promenade[I-1].Z)<.27*FVector::Dist2D(Promenade[I],Promenade[I-1]));
+    }
+    AddInfo(FString::Printf(TEXT("Forum promenade %.1f metres across %d walked sections"),StreetLength,Promenade.Num()-1));
+    Walk(H+FVector(-405.,781.,0),H+FVector(-405.,685.,0));
     int UnderRail=0;
     for(int Line=0;Line<5;++Line){
         const FName Net(*FString::Printf(TEXT("Metro%d"),Line));
@@ -144,6 +190,15 @@ bool FIndoorCity::RunTest(const FString&)
     for(auto* Sign:Signs)if(Sign->Text.ToString()==TEXT("W1  WEST / MARKET + MEDICAL"))Faces++;
     TestEqual(TEXT("West line named for both axes at each terminus"),Faces,8);
     Walk(WestP,Port->Stops()[Shop].Local);Walk(WestP,WestP-FVector(214,0,0));
+    const FVector Market=Port->Stops()[Shop].Local;
+    const FVector Turn=Market+FVector(0,144.,0),Elbow=Turn-FVector(105.,0,0);
+    Walk(Market,Turn);Walk(Turn,Elbow);
+    FVector Previous=Elbow;
+    for(double Side:{330.,560.}){
+        const FVector Junction=Elbow+FVector(0,Side-144.,0);
+        Walk(Previous,Junction);Walk(Junction,Junction+FVector(65.,0,0));
+        Previous=Junction;
+    }
     Pawn->SetActorLocation(Port->StopEye(Shop));
     int Levels=0;
     for(int I=0;I<Port->Stops().Num();++I){
@@ -196,7 +251,25 @@ bool FIndoorCity::RunTest(const FString&)
         After(.1f,[=]{Cam->SetActorLocationAndRotation(P,FRotationMatrix::MakeFromXZ(Aim-P,Basis.GetUnitAxis(EAxis::Z)).Rotator());});
         After(.75f,[=]{FScreenshotRequest::RequestScreenshot(Name+TEXT(".png"),false,false);});
     };
+    Shot(TEXT("MeridianGlassArcade"),TradingFloor+FVector(0,-248.,1.72),TradingFloor+FVector(0,-213.,2.7));
+    Shot(TEXT("MeridianPalmCourt"),TradingFloor+FVector(-9.,-170.,1.72),TradingFloor+FVector(15.,-95.,5.));
+    Shot(TEXT("MeridianTowerProfiles"),H+FVector(-720.,520.,420.),H+FVector(90.,860.,185.));
+    Shot(TEXT("MarketArrival"),Entry+FVector(0,0,1.72),Desk+FVector(0,0,8.));
+    Shot(TEXT("MarketForumChoice"),TradingFloor+FVector(-8.,0,1.72),TradingFloor+FVector(-204.,0,4.));
+    Shot(TEXT("ExhibitionSquare"),Promenade[0]+FVector(0,0,1.72),Promenade[4]+FVector(0,0,1.72));
+    Shot(TEXT("AssemblySquare"),Promenade.Last()+FVector(0,0,1.72),Promenade[Promenade.Num()-5]+FVector(0,0,1.72));
+    const FVector Vistas[]={FVector(-2600.,0,900.),FVector(-700.,-2400.,1250.),FVector(-300.,-120.,2700.)};
+    auto Skyline=[&](const TCHAR* Time){
+        for(int I=0;I<3;++I)Shot(FString::Printf(TEXT("Districts%s%d"),Time,I),H+Vistas[I],H+FVector(90.,-120.,120.));
+    };
+    Skyline(TEXT("Day"));
+    auto* Star=*TActorIterator<ASurveyStar>(W);
+    const FRotator SolarRotation=Star->Sunlight->GetComponentRotation();
+    After(.2f,[=]{Star->Sunlight->SetWorldRotation(Basis.GetUnitAxis(EAxis::Z).Rotation());});
+    Skyline(TEXT("Night"));
+    After(.2f,[=]{Star->Sunlight->SetWorldRotation(SolarRotation);});
     Shot(TEXT("InteriorDistrict"),H+FVector(-1750,-1250,1050),H+FVector(260,-170,85));
+    Shot(TEXT("ForumRoofBearing"),H+FVector(-365.,545.,2.),H+FVector(-337.,542.,13.));
     Shot(TEXT("InteriorTrade"),H+FVector(-51,498,2),H+FVector(37,591,48));
     Shot(TEXT("InteriorHousing"),Port->Stops()[Find(TEXT("Residence A / floor 40"))].Local+FVector(16,18,1.7),Port->Stops()[Find(TEXT("Residence A / floor 40"))].Local+FVector(9,55,1.8));
     Shot(TEXT("ElevatedConcourse"),Lift+FVector(-125,-165,48),Lift+FVector(0,-54,4));

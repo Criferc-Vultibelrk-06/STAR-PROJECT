@@ -111,21 +111,20 @@ void ASurveySettlement::InstallSites(UWorld* World, const ASurveyPort& Port)
 {
     using MeridianSites::SurfaceAt;
     const FTransform PortFrame = Port.GetActorTransform();
-    const int Street = Port.CivicStreetStop();
-    const FVector WalkExit = Street != INDEX_NONE ? Port.Stops()[Street].Local : FVector(ASurveyPort::CityStation, 0., 0.);
     bool Present[2] = {};
     for (TActorIterator<ASurveySettlement> Site(World); Site; ++Site) Present[Site->bQuarry] = true;
     for (int I = 0; I < 2; ++I)
     {
         if (Present[I]) continue;
-        const FVector SiteMetres = I == 0 ? WalkExit + FVector(30., 32., 0.)
-                                         : FVector(ASurveyPort::CityStation + 6200., 1350., 0.);
-        const FVector Seed = PortFrame.TransformPosition(SiteMetres * 100.);
-        const FVector Center = SurfaceAt(Seed);
-        const FVector East = PortFrame.GetUnitAxis(EAxis::X), North = PortFrame.GetUnitAxis(EAxis::Y);
-        const FVector Along = SurfaceAt(Center + East * 100.) - SurfaceAt(Center - East * 100.);
-        const FVector Across = SurfaceAt(Center + North * 100.) - SurfaceAt(Center - North * 100.);
-        const FTransform Frame(FRotationMatrix::MakeFromXY(Along, Across).ToQuat(), Center);
+        FTransform Frame=Port.ExchangeFrame();
+        if(I==1){
+            const FVector Seed=PortFrame.TransformPosition(FVector(ASurveyPort::CityStation+6200.,1350.,0.)*100.);
+            const FVector Center=SurfaceAt(Seed);
+            const FVector East=PortFrame.GetUnitAxis(EAxis::X),North=PortFrame.GetUnitAxis(EAxis::Y);
+            const FVector Along=SurfaceAt(Center+East*100.)-SurfaceAt(Center-East*100.);
+            const FVector Across=SurfaceAt(Center+North*100.)-SurfaceAt(Center-North*100.);
+            Frame=FTransform(FRotationMatrix::MakeFromXY(Along,Across).ToQuat(),Center);
+        }
         auto* Site = World->SpawnActorDeferred<ASurveySettlement>(StaticClass(), Frame, nullptr, nullptr,
             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
         if (Site)
@@ -138,6 +137,7 @@ void ASurveySettlement::InstallSites(UWorld* World, const ASurveyPort& Port)
 
 double ASurveySettlement::Grade(double E, double N) const
 {
+    if(!bQuarry)return 0.; // The exchange is on the level trade hall deck.
     const FVector Projected = GetActorTransform().TransformPosition(FVector(E, N, 0.) * 100.);
     return GetActorTransform().InverseTransformPosition(MeridianSites::SurfaceAt(Projected)).Z * .01;
 }
@@ -289,11 +289,10 @@ void ASurveySettlement::OnConstruction(const FTransform& Transform)
         Box(Glass, 0., 2.5, 4.76, 13., 3.5, 1.1);
         Box(Shell, 0., 2.5, 5.86, 13.6, 4.05, .19);
         for (int I=-3; I<=3; ++I) Box(Steel, I*1.85, .73, 4.76, .13, .15, 1.1);
-        for (int I=-2; I<=2; ++I)
+        for (double X : {-8.5, 8.5})
         {
-            const double X = 4.25*I;
-            Box(Bronze, X, -7.3, Grade(X,-7.3)-.05, .20, .20, .83);
-            Box(Luminaire, X, -7.3, Grade(X,-7.3)+.78, .18, .18, .12);
+            Box(Bronze, X, -5.2, Grade(X,-5.2)-.05, .20, .20, .83);
+            Box(Luminaire, X, -5.2, Grade(X,-5.2)+.78, .18, .18, .12);
         }
     }
     else

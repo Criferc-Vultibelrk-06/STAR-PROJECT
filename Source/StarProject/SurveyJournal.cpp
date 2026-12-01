@@ -19,8 +19,10 @@ bool FSurveyFix::Valid() const
 bool USurveyJournal::Valid() const
 {
     if((Version!=1 && Version!=2) || Planet!=TEXT("Survey-01") || Generation<=0 || !Pilot.Valid() || !Vessel.Valid() ||
-        Forward.ContainsNaN() || ShipForward.ContainsNaN() || !FMath::IsFinite(Pitch) ||
+        Forward.ContainsNaN() || ShipForward.ContainsNaN() || VesselTilt.ContainsNaN() || !FMath::IsFinite(Pitch) ||
         (Version==2 && Destination>12 && Destination<20) || Destination<0 || Destination>=20+Marks.Num()) return false;
+    if(InCabin && (Flying || CabinEye.ContainsNaN() || !FMath::IsFinite(CabinYaw) ||
+        CabinEye.X<129. || CabinEye.X>461. || FMath::Abs(CabinEye.Y)>106. || FMath::Abs(CabinEye.Z-79.)>1.)) return false;
     for(const auto& M:Marks) if(!M.Fix.Valid() || M.Name.IsEmpty() || M.Name.Len()>64) return false;
     return true;
 }

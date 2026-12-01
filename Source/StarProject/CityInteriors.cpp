@@ -23,6 +23,11 @@ double PlanGrade(double X,double Y)
     const FVector P=CityPoint({X,Y,0});
     return Grade(P.X,P.Y);
 }
+// Metres in the city drawing, relative to the main trading floor. The street
+// turns out from each ramp before cutting diagonally between the two squares.
+const FVector StreetStart(-105.,-1216.,0.), StreetEnd(921.,-405.,0.);
+const FVector ExhibitSquare=StreetStart-FVector(0,95.,0);
+const FVector AssemblySquare=StreetEnd+FVector(95.,0,0);
 double DeckDatum()
 {
     static const double Datum=[] {
@@ -32,6 +37,53 @@ double DeckDatum()
         return Z+ASurveyPort::PodiumRise;
     }();
     return Datum;
+}
+struct FStreetSection
+{
+    FVector Centre, Edge; // Edge is the vector from the centre to the left kerb.
+};
+TArray<FStreetSection> MarketStreet()
+{
+    const FVector Origin(CityStationEast+580.,78.,0.);
+    const FVector Diagonal=(AssemblySquare-ExhibitSquare).GetSafeNormal();
+    const TArray<FVector> Knots={StreetStart,StreetStart-FVector(0,14.,0),ExhibitSquare,
+        ExhibitSquare+Diagonal*60.,ExhibitSquare+Diagonal*85.,AssemblySquare-Diagonal*85.,
+        AssemblySquare-Diagonal*60.,AssemblySquare,StreetEnd+FVector(14.,0,0),StreetEnd};
+    const double Widths[]={5.,16.,18.,16.,6.,6.,16.,18.,16.,5.};
+    TArray<FStreetSection> Result;
+    for(int K=0;K<Knots.Num();++K){
+        const FVector Prev=(Knots[K]-Knots[FMath::Max(0,K-1)]).GetSafeNormal();
+        const FVector Next=(Knots[FMath::Min(K+1,Knots.Num()-1)]-Knots[K]).GetSafeNormal();
+        const FVector Normal=FVector::CrossProduct(FVector::UpVector,(Prev+Next).GetSafeNormal());
+        const FVector Edge=Normal*Widths[K]/FMath::Abs(Normal.Cross(Next.IsZero()?Prev:Next).Z);
+        FVector P=Origin+Knots[K];
+        auto Surface=[](FVector Point,FVector Side){
+            return FMath::Max3(PlanGrade(Point.X,Point.Y),PlanGrade(Point.X+Side.X,Point.Y+Side.Y),
+                PlanGrade(Point.X-Side.X,Point.Y-Side.Y))+.45;
+        };
+        P.Z=(K==0 || K==Knots.Num()-1)?PlanGrade(P.X,P.Y)+.05:Surface(P,Edge);
+        if(K>0){
+            const FStreetSection Start=Result.Last();
+            const int Count=FMath::CeilToInt(FVector::Dist2D(Start.Centre,P)/12.);
+            for(int J=1;J<Count;++J){
+                const double Alpha=double(J)/Count;
+                FVector Mid=FMath::Lerp(Start.Centre,P,Alpha);
+                const FVector Side=FMath::Lerp(Start.Edge,Edge,Alpha);
+                if(K>1 && K<Knots.Num()-1)Mid.Z=Surface(Mid,Side);
+                Result.Add({Mid,Side});
+            }
+        }
+        Result.Add({P,Edge});
+    }
+    return Result;
+}
+bool HasShopBay(const TArray<FStreetSection>& Street,int I)
+{
+    if(I%6!=0 || I<1 || I>=Street.Num())return false;
+    const FVector P=Street[I-1].Centre-FVector(CityStationEast+580.,78.,0);
+    // Keep the two turning plazas and their return legs free of shop footprints.
+    const double Along=(P-ExhibitSquare).Dot((AssemblySquare-ExhibitSquare).GetSafeNormal());
+    return Along>110. && Along<FVector::Dist2D(ExhibitSquare,AssemblySquare)-110.;
 }
 struct FSkin
 {
@@ -43,18 +95,33 @@ struct FSkin
     {
         if(bCity){A=CityPoint(A);B=CityPoint(B);C1=CityPoint(C1);D=CityPoint(D);Swap(B,D);}
         const int I=V.Num();
-        const FVector N=(B-A).Cross(C1-A).GetSafeNormal();
+        const FVector N=((B-A).Cross(C1-A)+(C1-A).Cross(D-A)).GetSafeNormal();
         for(FVector P:{A,B,C1,D}){V.Add(P*100.);Normals.Add(N);}
         if((B-A).Cross(C1-A).SizeSquared()>1.e-12)T.Append({I,I+2,I+1});
         if((C1-A).Cross(D-A).SizeSquared()>1.e-12)T.Append({I,I+3,I+2});
     }
-    void Apply(UProceduralMeshComponent* Mesh,const TCHAR* Material)
+    void Apply(UProceduralMeshComponent* Mesh,const TCHAR* Material,int Section=0)
     {
-        Mesh->ClearAllMeshSections();
-        Mesh->CreateMeshSection_LinearColor(0,V,T,Normals,{}, {},{},true);
-        Mesh->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,Material));
+        if(Section==0)Mesh->ClearAllMeshSections();
+        Mesh->CreateMeshSection_LinearColor(Section,V,T,Normals,{}, {},{},true);
+        Mesh->SetMaterial(Section,LoadObject<UMaterialInterface>(nullptr,Material));
     }
 };
+}
+FVector ASurveyPort::TradeHallLocal() const
+{
+    return CityPoint({CityStationEast+580.,78.,DeckDatum()});
+}
+TArray<FVector> ASurveyPort::PromenadeRoute() const
+{
+    TArray<FVector> Route;
+    for(const FStreetSection& Section:MarketStreet())Route.Add(CityPoint(Section.Centre));
+    return Route;
+}
+FTransform ASurveyPort::ExchangeFrame() const
+{
+    // Face the skywalk, off the main aisle and inside the ring of market stalls.
+    return FTransform(GetActorQuat(),GetActorTransform().TransformPosition((TradeHallLocal()+FVector(22.,-38.,0))*100.));
 }
 int ASurveyPort::NearbyInteriorStop(FVector World) const
 {
@@ -147,6 +214,10 @@ bool ASurveyPort::InteriorParcel(double East,double North)
     if(Overlaps(-1630.,-1370.,-15.,630.) || Overlaps(-1390.,-845.,410.,1010.) ||
        Overlaps(0.,795.,-140.,298.) || Overlaps(374.,791.,-430.,-125.) ||
        Overlaps(458.,492.,-1172.,-410.) || Overlaps(770.,1530.,-345.,-309.))return true;
+    const FVector Parcel(X-580.,Y-78.,0);
+    if(FMath::PointDistToSegmentSquared(Parcel,ExhibitSquare,AssemblySquare)<FMath::Square(175.) ||
+       FMath::PointDistToSegmentSquared(Parcel,StreetStart,ExhibitSquare)<FMath::Square(165.) ||
+       FMath::PointDistToSegmentSquared(Parcel,StreetEnd,AssemblySquare)<FMath::Square(165.))return true;
     for(int Side:{-1,1})for(double N:{-2050.,2050.})
         if(Overlaps(Side*3920.-95.,Side*3920.+95.,N-38.,N+38.))return true;
     return false;
@@ -199,7 +270,46 @@ void ASurveyPort::LabelInteriorStops()
         }
         if(S.Label==TEXT("Trade skywalk")){
             const FVector E=S.Local+FVector(0,580.,0);
-            Sign(TEXT("MERIDIAN EXCHANGE"),E-FVector(0,200.,-7.),125.,-90.);
+            auto PanelText=[&](const TCHAR* Title,FVector Position,double Size,double Yaw){
+                auto* Face=Sign(Title,Position,Size,Yaw);
+                Face->SetVerticalAlignment(EVRTA_TextCenter);
+                return Face;
+            };
+            PanelText(TEXT("MARKET HALL"),E+FVector(0,-236.20,4.15),52.,-90.);
+            PanelText(TEXT("CIVIC CENTRAL"),E+FVector(0,-235.80,4.15),46.,90.);
+            PanelText(TEXT("GEOLOGICAL EXCHANGE"),E+FVector(22.,-38.41,7.30),172.,-90.)->SetCullDistance(48000.);
+            PanelText(TEXT("CIVIC CENTRAL  /  SKYWALK"),E+FVector(0,-209.42,6.9),119.,90.);
+            PanelText(TEXT("01   EXHIBITIONS"),E+FVector(-208.6,-105.,7.38),150.,0.)->SetCullDistance(45000.);
+            PanelText(TEXT("02   ASSEMBLY"),E+FVector(-208.6,105.,7.38),150.,0.)->SetCullDistance(45000.);
+            PanelText(TEXT("01  /  02   FORUMS  >"),E+FVector(22.,-38.42,5.67),81.,-90.);
+            EntranceLamp(E+FVector(23.,-36.,4.15),FLinearColor(.80,1.,.92));
+            const FVector Gateway=E+FVector(10.,-193.,0);
+            PanelText(TEXT("MARKET HALL"),Gateway+FVector(0,-.32,3.52),79.,-90.);
+            PanelText(TEXT("GEOLOGICAL EXCHANGE  /  AHEAD"),Gateway+FVector(0,-.32,2.65),45.,-90.);
+            PanelText(TEXT("FORUMS   /   RIGHT"),Gateway+FVector(0,-.32,1.96),46.,-90.);
+            const FVector Fork=E+FVector(-18.,0,0);
+            PanelText(TEXT("<  02  ASSEMBLY     |     01  EXHIBITIONS  >"),Fork+FVector(.32,0,3.40),68.,0.);
+            PanelText(TEXT("CIVIC CENTRAL   /   SKYWALK  >"),Fork+FVector(.32,0,2.72),50.,0.);
+            const auto Street=MarketStreet();
+            for(bool First:{true,false}){
+                const auto& Plaza=First?Street[2]:Street[Street.Num()-3];
+                const FVector Board=CityPoint(Plaza.Centre-Plaza.Edge*.50);
+                const double Facing=First?0.: -90.;
+                const FVector Front=FRotator(0,Facing,0).Vector()*.19;
+                PanelText(First?TEXT("EXHIBITION SQUARE"):TEXT("ASSEMBLY GARDEN"),Board+Front+FVector(0,0,3.05),56.,Facing);
+                PanelText(First?TEXT("02  /  FOLLOW THE GREEN KERB"):TEXT("01  /  FOLLOW THE GREEN KERB"),Board+Front+FVector(0,0,2.20),29.,Facing);
+                PanelText(First?TEXT("FORUM 01  /  RAMP"):TEXT("FORUM 02  /  RAMP"),Board-Front+FVector(0,0,2.93),49.,Facing+180.);
+            }
+            for(int I=6;I<Street.Num();I+=6){
+                if(!HasShopBay(Street,I))continue;
+                const auto& A=Street[I-1];
+                const FVector Road=(Street[I].Centre-A.Centre).GetSafeNormal2D();
+                const int Side=I%12==0?1:-1;
+                const FVector Front=A.Centre+Side*A.Edge;
+                const FVector Inside=Side*FVector::CrossProduct(FVector::UpVector,Road);
+                const TCHAR* Shops[]={TEXT("ATLAS  /  MAPS"),TEXT("FIELD SUPPLY"),TEXT("TEA ROOM"),TEXT("MINERAL WORKS")};
+                PanelText(Shops[(I/6)%4],CityPoint(Front-Inside*.24)+FVector(0,0,3.43),41.,FVector(-Inside.Y,-Inside.X,0).Rotation().Yaw);
+            }
             Sign(TEXT("FORUM 01   |   EXHIBITIONS"),E+FVector(-320.,-105.,7.),102.,0.);
             Sign(TEXT("FORUM 02   |   ASSEMBLY"),E+FVector(-316.,105.,7.),102.,0.);
         }
@@ -231,7 +341,9 @@ void ASurveyPort::BuildInteriors()
 {
     InteriorStops.Reset();HousingArea=0.;
     TMap<FName,TArray<FTransform>> Batches;
-    FSkin Glass,Deck;
+    FSkin Glass,Deck,Canopy,ArcadeFloor;
+    ArcadeFloor.bCity=true;
+    Canopy.bCity=true;
     auto CityMode=[&](bool Enabled){Glass.bCity=Deck.bCity=Enabled;};
     auto Position=[&](FVector P){return Glass.bCity?CityPoint(P):P;};
     auto Ground=[&](double X,double Y){return Glass.bCity?PlanGrade(X,Y):Grade(X,Y);};
@@ -303,8 +415,68 @@ void ASurveyPort::BuildInteriors()
         if(Roof)Box("Shell",P+FVector(0,0,H+.12),{W,D,.24});
         for(int SX:{-1,1})for(int SY:{-1,1})Box("Steel",P+SX*X+SY*Y+FVector(0,0,H*.5),{.45,.45,H});
     };
+    // A folded rosette of tapered leaflets around each arched frond.
+    auto Planter=[&](FVector P,double Height,double Phase){
+        const double Radius=Height*.36;
+        Box("PorcelainRing",P+FVector(0,0,.35),{2.*Radius,2.*Radius,.70});
+        Box("PalmBark",P+FVector(0,0,.74),{1.87*Radius,1.87*Radius,.12});
+        Box("PalmBark",P+FVector(0,0,.8+Height*.29),{.09*Height,.09*Height,Height*.58});
+        const FVector Crown=P+FVector(0,0,.8+Height*.58);
+        for(int Leaf=0;Leaf<15;++Leaf){
+            const double Angle=Phase+Leaf*2.39996;
+            const FVector Radial(FMath::Cos(Angle),FMath::Sin(Angle),0),Lateral(-Radial.Y,Radial.X,0);
+            const double Span=(.29+.11*(Leaf%3))*Height;
+            auto Spine=[&](double T){return Crown+Radial*(T*Span)+FVector(0,0,Height*(.65*T-.72*T*T+.055*(Leaf%3)*T));};
+            for(int J=0;J<5;++J){
+                const double T=(J+.5)/5.;
+                const FVector Mid=Spine(T);
+                Girder("LeafVein",Spine(J/5.),Spine((J+1.)/5.),Height*.014,Height*.015);
+                for(int Side:{-1,1}){
+                    const FVector Tip=Mid+Radial*(Height*.13)+Lateral*(Side*Height*.115*FMath::Sin(PI*T))-FVector(0,0,Height*.095);
+                    Girder(Leaf%3==0?"LeafVein":"LeafBlade",Mid,Tip,Height*.052,Height*.018);
+                }
+            }
+        }
+    };
     auto Bridge=[&](FVector A,FVector B,double Width=10.){
         const FVector Right=FVector::CrossProduct(FVector::UpVector,B-A).GetSafeNormal()*(Width*.5);
+        if(Glass.bCity && Width>=9. && FMath::Abs(A.Z-B.Z)<.01 && FVector::Dist(A,B)>17.){
+            const FVector Axis=(B-A).GetSafeNormal(),Up(0,0,1);
+            const double Length=FVector::Dist(A,B);
+            const int Bays=FMath::CeilToInt(Length/12.);
+            auto Arch=[&](FVector P,int K){
+                const double Angle=PI*K/12.;
+                return P+Right*FMath::Cos(Angle)+Up*(1.15+4.25*FMath::Sin(Angle));
+            };
+            ArcadeFloor.Quad(A-Right,B-Right,B+Right,A+Right);
+            for(int J=0;J<=Bays;++J){
+                const FVector P=FMath::Lerp(A,B,double(J)/Bays);
+                for(int K=0;K<12;++K){
+                    const FVector L=Arch(P,K),R=Arch(P,K+1);
+                    Girder("Ceramic",L,R,.42,.34);
+                    if(K==2 || K==9)Girder("IceLight",L-Up*.12,R-Up*.12,.18,.14);
+                    if(J<Bays){
+                        const FVector Advance=Axis*(Length/Bays);
+                        Canopy.Quad(L,L+Advance,R+Advance,R);
+                    }
+                }
+                for(int Side:{-1,1}){
+                    const FVector Foot=P+Side*Right;
+                    Box("Ceramic",Foot+Up*.58,{.4,.4,1.16});
+                    if(J<Bays){
+                        const FVector End=Foot+Axis*(Length/Bays);
+                        Canopy.Quad(Foot,End,End+Up*1.15,Foot+Up*1.15);
+                        Girder("Steel",Foot+Up*.96,End+Up*.96,.12,.13);
+                    }
+                }
+                if(J<Bays){
+                    const FVector Mid=P+Axis*(Length/(2*Bays));
+                    Girder("Solar",Mid-Axis*1.6+Up*.014,Mid+Axis*1.6+Up*.014,2.1,.028);
+                    if(J%5==2)Planter(Mid+Right*.79,1.75,J);
+                }
+            }
+            return;
+        }
         const FVector Cap(0,0,5.);
         Deck.Quad(A-Right,B-Right,B+Right,A+Right);
         Glass.Quad(A-Right,B-Right,B-Right+Cap,A-Right+Cap);
@@ -355,6 +527,17 @@ void ASurveyPort::BuildInteriors()
     }
     // Set back the three beacon terraces to give the tower a legible crown on approach.
     const FVector Roof=Hub+FVector(0,0,HubHeight);
+    // Tapered armour frames the vertical glazing of the headquarters on both city approaches.
+    for(int Front:{-1,1}){
+        const double Face=Front*59.3;
+        for(int Hand:{-1,1}){
+            const FVector Foot=Hub+FVector(Hand*58.,Face,24.);
+            const FVector Head=Hub+FVector(Hand*31.,Face,HubHeight-12.);
+            Girder("Ceramic",Foot,Head,7.0,13.);
+            Girder("Solar",Foot+FVector(-Hand*6.1,Front*.6,0),Head+FVector(-Hand*6.1,Front*.6,0),7.3,1.8);
+        }
+        Box("Ceramic",Hub+FVector(0,Face,HubHeight-16.),{73.,8.,15.});
+    }
     Box("Glass",Roof+FVector(0,0,8.),{96.,76.,16.});
     Box("Shell",Roof+FVector(0,0,16.5),{97.,77.,1.});
     Box("Alloy",Roof+FVector(0,0,24.),{58.,44.,15.});
@@ -369,6 +552,7 @@ void ASurveyPort::BuildInteriors()
     }
     for(int Side:{-1,1})for(int Face:{-1,1}){
         const FVector Corner=Hub+Side*HX+Face*HY;
+        Box("CivicBeacon",Corner+FVector(Side*2.5,Face*2.5,HubHeight*.61),{3.2,3.2,HubHeight*.76});
         Box("Glass",Corner+FVector(0,0,HubHeight*.5),{5.,5.,HubHeight});
         Box("Bronze",Corner+FVector(Side*2.55,0,HubHeight*.5),{.45,1.4,HubHeight});
     }
@@ -460,7 +644,11 @@ void ASurveyPort::BuildInteriors()
     const FVector West(CityStationEast-1500.,260.,WestDeck);
     Shell(West,90.,60.,115.,14,true);
     FVector Shops=West+FVector(0,270.,0),Clinic=West-FVector(0,210.,0);
-    Shell(Shops,240.,180.,146.,4,true);Shell(Clinic,150.,110.,110.,8,true);
+    Shell(Shops,240.,180.,146.,4|2,true);Shell(Clinic,150.,110.,110.,8,true);
+    for(int Side:{-1,1}){
+        Planter(Shops+FVector(Side*31.,-25.,0),6.4,Side);
+        Planter(Clinic+FVector(Side*17.,12.,0),3.0,Side);
+    }
     Bridge(West+FVector(0,30,0),Shops-FVector(0,90,0));
     Bridge(West-FVector(0,30,0),Clinic+FVector(0,55,0));
     // Green portal, repeated guide strips and the illuminated clinical cross align along the same sightline.
@@ -515,13 +703,26 @@ void ASurveyPort::BuildInteriors()
     // conservatively by deducting an entire strip for partitions and furniture.
     constexpr int Floors=72;
     constexpr double W=170.,D=520.,Pitch=6.;
+    const FVector MarketDoor=Shops+FVector(120.,0,0);
+    const FVector Turn=MarketDoor+FVector(24.,0,0),Elbow=Turn-FVector(0,105.,0);
+    const FVector DX(5.,0,0),DY(0,5.,0);
+    Shell(Turn,10.,10.,5.,1|4,true);
+    Shell(Elbow,10.,10.,5.,8|2,true);
+    Bridge(MarketDoor,Turn-DX);Bridge(Turn-DY,Elbow+DY);
+    FVector Previous=Elbow;
     for(int Tower=0;Tower<2;++Tower){
         FVector P(CityStationEast-1170.+Tower*230.,740.,WestDeck);
-        Shell(P,W,D,Floors*Pitch,0,true);
-        const FVector End(P.X,P.Y-D*.5,WestDeck+12.);
-        const FVector Origin(Shops.X+120.,Shops.Y,WestDeck+12.);
-        const FVector Corner(P.X,Origin.Y-105.,Origin.Z);
-        Bridge(Origin,Corner,6.);Bridge(Corner,End,6.);
+        Shell(P,W,D,Floors*Pitch,4,true);
+        const FVector Crown=P+FVector(0,0,Floors*Pitch+2.);
+        for(int Side:{-1,1}){
+            Box("HomeBeacon",Crown+FVector(Side*(W-5.)*.5,0,0),{5.,D,4.});
+            Box("HomeBeacon",Crown+FVector(0,Side*(D-5.)*.5,0),{W-10.,5.,4.});
+        }
+        const FVector Junction(P.X,Elbow.Y,WestDeck);
+        Shell(Junction,10.,10.,5.,1|8|(Tower==0?2:0),true);
+        Bridge(Previous+DX,Junction-DX);
+        Bridge(Junction+DY,P-FVector(0,D*.5,0));
+        Previous=Junction;
         for(int F=0;F<Floors;++F){
             const FVector Level=P+FVector(0,0,F*Pitch);
             if(F)Box("Terrazzo",Level-FVector(0,0,.25),{W-.2,D-.2,.5});
@@ -530,6 +731,11 @@ void ASurveyPort::BuildInteriors()
                 Box("Steel",Level+FVector(S*W*.48,0,5.7),{.4,D,.36});
                 for(int N=-5;N<=5;++N)
                     Box("Steel",Level+FVector(S*84.65,N*48.,3.),{.33,.32,6.});
+                for(double Along:{-200.,-100.,0.,100.,200.}){
+                    const FVector Foot=Level+FVector(S*6.8,Along,0);
+                    Box("Ceramic",Foot+FVector(0,0,2.15),{.30,.70,4.3});
+                    Girder("Ceramic",Foot+FVector(0,0,4.25),Foot+FVector(-S*1.65,0,5.68),.68,.29);
+                }
                 Box("IceLight",Level+FVector(S*6.1,0,5.63),{.16,503.,.11});
                 for(int Bay=-4;Bay<=4;++Bay){
                     Box("Enamel",Level+FVector(S*47.,Bay*50.,2.4),{70.,.24,4.8});
@@ -537,7 +743,8 @@ void ASurveyPort::BuildInteriors()
                     // Recessed entries and transverse privacy partitions form apartment bays.
                     Box("Steel",Level+FVector(S*12.3,N+2.5,2.55),{.26,5.,5.1});
                     Box("Steel",Level+FVector(S*12.3,N+15.,2.55),{.26,10.,5.1});
-                    Box("AmberLight",Level+FVector(S*12.1,N+7.5,4.85),{.18,5.2,.14});
+                    Box("Ceramic",Level+FVector(S*12.3,N+7.5,4.89),{.64,5.7,.45});
+                    Box("IceLight",Level+FVector(S*11.96,N+7.5,4.84),{.08,4.7,.12});
                     for(double Offset:{-26.,0.,26.}){
                         const double E=S*(48.+Offset);
                         Box("Enamel",Level+FVector(E,N+10.,.31),{3.55,2.15,.62});
@@ -565,35 +772,141 @@ void ASurveyPort::BuildInteriors()
             Box("Alloy",P-FVector(0,0,Drop),{2*R+.4,2*R+.4,.6});
         Shell(P,2*R,2*R,9.,Doors,false);
         auto Pt=[&](int Slice,int Band){
-            double A=2*PI*Slice/Slices,B=PI*.5*Band/Bands;
+            if(Band==Bands)return P+FVector(0,0,H);
+            double A=2.*UE_DOUBLE_PI*(Slice%Slices)/Slices,B=UE_DOUBLE_PI*.5*Band/Bands;
             return P+FVector(R*FMath::Cos(A)*FMath::Cos(B),R*FMath::Sin(A)*FMath::Cos(B),9.+(H-9.)*FMath::Sin(B));
         };
         for(int S=0;S<Slices;++S){
             FVector A=Pt(S,0),B=Pt(S+1,0);
             auto Corner=[&](FVector Q){FVector V=Q-P;const double K=R/FMath::Max(FMath::Abs(V.X),FMath::Abs(V.Y));return P+FVector(V.X*K,V.Y*K,9.);};
-            Glass.Quad(Corner(A),Corner(B),B,A);
+            Canopy.Quad(Corner(A),Corner(B),B,A);
+            for(double Rise:{.35,1.65})
+                Girder("Ceramic",A+FVector(0,0,Rise),B+FVector(0,0,Rise),2.0,.75);
+            // Closed structural ring at the foot of the glazing. Each main rib
+            // transfers to a floor pier, or to a pair of jambs beside a passage.
+            Girder("Alloy",A,B,.80,.72);
+            Girder("MarketBeacon",Pt(S,2),Pt(S+1,2),2.4,2.1);
+            if(S%4==0){
+                const FVector Foot(A.X,A.Y,P.Z);
+                const bool ForumAisle=(Doors&16) && (S==2*Slices/3 || S==5*Slices/6);
+                const bool Portal=ForumAisle || (S==0 && (Doors&2)) || (S==Slices/4 && (Doors&8)) ||
+                    (S==Slices/2 && (Doors&1)) || (S==3*Slices/4 && (Doors&4));
+                if(Portal){
+                    const FVector Jamb=FVector::CrossProduct(FVector::UpVector,(A-P).GetSafeNormal2D())*(ForumAisle?7.2:5.85);
+                    for(int Side:{-1,1})Girder("Steel",Foot+Side*Jamb,A+Side*Jamb,1.15,1.15);
+                    Girder("Alloy",A-Jamb,A+Jamb,1.50,.95);
+                }else{
+                    Girder("Steel",Foot,A,1.25,1.25);
+                    Box("Concrete",Foot+FVector(0,0,.20),{2.,2.,.40});
+                }
+                if(FVector::DistSquared(A,Corner(A))>1.)
+                    Girder("Steel",A,Corner(A),.62,.58);
+            }
             for(int J=0;J<Bands;++J){
-                Glass.Quad(Pt(S,J),Pt(S+1,J),Pt(S+1,J+1),Pt(S,J+1));
-                if(S%4==0)Girder("Glass",Pt(S,J),Pt(S,J+1),1.55,1.1);
-                if(J==4 || J==8)Girder("Steel",Pt(S,J),Pt(S+1,J),.32,.34);
+                Canopy.Quad(Pt(S,J),Pt(S+1,J),Pt(S+1,J+1),Pt(S,J+1));
+                // Each diagonal spans two latitude bands. Its ends bear on hoop beams.
+                if(J%2==0 && J<10 && S%2==0){
+                    const int Hand=(J%4==0)?2:-2;
+                    Girder("Ceramic",Pt(S,J),Pt((S+Slices+Hand)%Slices,J+2),.68,.63);
+                }
+                if(J>0 && J%2==0)
+                    Girder("Alloy",Pt(S,J),Pt(S+1,J),.70,.56);
+                if(S%4==0)Girder("Ceramic",Pt(S,J),Pt(S,J+1),2.25,1.6);
+
             }
         }
     };
-    const FVector Trade(CityStationEast+580.,78.,Main);
+    const FVector Trade=CityPoint(TradeHallLocal());
     Dome(Trade,210.,165.,1|16);
     Bridge(Hub+FVector(70.,0,0),Trade-FVector(210.,0,0));
     const FVector Event1=Trade+FVector(-105.,-405.,0),Event2=Trade+FVector(105.,-405.,0);
     Dome(Event1,91.,118.,8|4);Dome(Event2,96.,124.,8|2);
     Bridge(Trade+FVector(-105.,-210.,0),Event1+FVector(0,91.,0));
     Bridge(Trade+FVector(105.,-210.,0),Event2+FVector(0,96.,0));
-    for(int I=0;I<12;++I){
-        double T=2.*PI*(I+.5)/12.;
-        const FVector K=Trade+FVector(87.*FMath::Cos(T),87.*FMath::Sin(T),0);
-        Box("Enamel",K+FVector(0,0,.64),{16.,8.,1.28});
-        Box("Steel",K+FVector(0,0,1.37),{16.3,8.2,.18});
-        for(int S:{-1,1})Box("Bronze",K+FVector(S*7.4,2.8,2.8),{.25,.28,3.});
-        Box("Shell",K+FVector(0,0,4.38),{18.,10.,.36});
-        Box("AmberLight",K+FVector(0,-4.97,4.32),{17.,.12,.11});
+    const FVector Lintel=Trade-FVector(236.,0,0);
+    Box("Solar",Lintel+FVector(0,0,4.15),{.36,5.4,1.12});
+    for(int S:{-1,1})Box("Ceramic",Lintel+FVector(0,S*2.35,4.82),{.28,.18,.75});
+    Box("IceLight",Lintel+FVector(0,0,3.61),{.38,4.95,.06});
+    // Inlaid arrival paving and open-front galleries at human scale.
+    Box("Steel",Trade+FVector(-126.,0,.012),{167.,6.2,.024});
+    for(int Side:{-1,1}){
+        Box("IceLight",Trade+FVector(-126.,Side*3.05,.031),{167.,.075,.025});
+        const FVector Pavilion=Trade+FVector(-152.,Side*43.,0);
+        Box("PorcelainRing",Pavilion+FVector(0,0,.18),{47.,18.,.36});
+        Box("Solar",Pavilion+FVector(0,Side*3.,3.6),{36.,5.,6.5});
+        for(int End:{-1,1}){
+            Box("Ceramic",Pavilion+FVector(End*18.5,0,3.6),{2.4,8.,6.5});
+            Box("PalmBark",Pavilion+FVector(End*16.,-Side*5.,3.25),{.38,.38,5.8});
+        }
+        Box("PorcelainRing",Pavilion+FVector(0,0,6.64),{49.,20.,1.2});
+        Box("Solar",Pavilion+FVector(0,Side*.5,7.62),{38.,11.,.8});
+        Box("PorcelainRing",Pavilion+FVector(0,Side*.5,8.25),{44.,15.,.58});
+        Box("IceLight",Pavilion+FVector(0,-Side*8.05,6.0),{25.,.18,.13});
+        for(int Counter:{-1,1})
+            Box("Ceramic",Pavilion+FVector(Counter*7.,-Side*3.,.98),{8.,1.85,1.24});
+    }
+    // The atrium gardens flank the arrival axis; maintain the view to the exchange.
+    for(int Side:{-1,1}){
+        for(int Bay=0;Bay<3;++Bay){
+            const FVector Garden=Trade+FVector(-149.+28.*Bay,Side*(22.+2.*Bay),0.);
+            Planter(Garden,7.+Bay*1.4,Side+Bay);
+            Box("PorcelainRing",Garden+FVector(0,0,.26),{8.2,8.2,.52});
+            const FVector Bench=Garden+FVector(4.,0,0);
+            Box("Ceramic",Bench+FVector(0,0,.3),{1.15,5.,.60});
+            Box("Solar",Bench+FVector(0,0,.64),{1.2,5.1,.09});
+        }
+    }
+    // Three trading courts frame the open centre: small dealers, sample tables and a freight gallery.
+    for(int Court=0;Court<3;++Court){
+        const FVector Origin=Trade+(Court==0?FVector(-128.,72.,0):Court==1?FVector(44.,108.,0):FVector(142.,-59.,0));
+        const double Width=9.+6.*Court,Depth=6.+2.*Court;
+        for(int Stall=-1;Stall<=1;++Stall){
+            const FVector K=Origin+FVector(Stall*(Width+5.),0,0);
+            Box("Enamel",K+FVector(0,0,.5),{Width,Depth,1.});
+            Box("Steel",K+FVector(0,0,1.07),{Width+.3,Depth+.3,.14});
+            for(int Side:{-1,1})Box("Bronze",K+FVector(Side*(Width*.5-.3),Depth*.4,2.6),{.35,.35,5.2});
+            Box("PorcelainRing",K+FVector(0,0,5.25),{Width*1.42,Depth*1.52,.65});
+            Box("Solar",K+FVector(0,Depth*.35,3.1),{Width,.36,2.8});
+            Box("IceLight",K+FVector(0,Depth*.35-.21,4.35),{Width-.6,.05,.09});
+            Box("MarketBeacon",K+FVector(0,-Depth*.5-.55,5.17),{Width,.15,.14});
+        }
+    }
+    // The skywalk opens into a furnished arrival court, with a clear axial view and guide map.
+    for(int Side:{-1,1}){
+        for(double X:{-192.,-180.,-168.}){
+            const FVector Seat=Trade+FVector(X,Side*13.,0);
+            Box("Concrete",Seat+FVector(0,0,.25),{5.4,1.3,.5});
+            Box("Bronze",Seat+FVector(0,0,.56),{5.6,1.42,.12});
+        }
+    }
+    const FVector MapBoard=Trade+FVector(-193.,10.,0);
+    Box("Asphalt",MapBoard+FVector(0,0,2.2),{.6,8.8,4.4});
+    Box("MarketBeacon",MapBoard+FVector(-.32,0,4.18),{.06,8.6,.12});
+    const FVector ForumBoard=Trade+FVector(0,-18.,0);
+    Box("Asphalt",ForumBoard+FVector(0,0,2.15),{18.,.6,4.3});
+    Box("MarketBeacon",ForumBoard+FVector(0,.32,4.1),{17.7,.06,.14});
+    // An outlined crystal above the geological counter reads from the skywalk.
+    Box("Steel",Trade+FVector(-210.,0,6.52),{.8,24.,2.7});
+    const FVector Desk=Trade+FVector(-38.,22.,0.),SignBase=Desk+FVector(0,0,4.9);
+    Box("Steel",SignBase+FVector(0,0,1.55),{.75,24.,3.1});
+    const FVector CrystalTip=SignBase+FVector(0,0,13.);
+    for(int Side:{-1,1}){
+        const FVector Shoulder=SignBase+FVector(0,Side*4.4,8.);
+        Girder("MarketBeacon",CrystalTip,Shoulder,.48,.48);
+        Girder("MarketBeacon",Shoulder,SignBase+FVector(0,0,3.3),.48,.48);
+        Girder("MarketBeacon",Shoulder,SignBase+FVector(0,0,9.2),.26,.26);
+    }
+    Girder("MarketBeacon",CrystalTip,SignBase+FVector(0,0,3.3),.30,.30);
+    for(double X=-202.;X<-89.;X+=8.){
+        Box("Bronze",Trade+FVector(X,3.6,.014),{6.8,.40,.028});
+    }
+    const FVector GuideStart=Trade+FVector(-86.,3.6,.014),GuideEnd=Desk+FVector(-9.,2.5,.014);
+    for(int Mark=0;Mark<6;++Mark)
+        Girder("Bronze",FMath::Lerp(GuideStart,GuideEnd,Mark/6.),FMath::Lerp(GuideStart,GuideEnd,(Mark+.84)/6.),.4,.028);
+    for(int Side:{-1,1}){
+        const FVector Portal=Trade+FVector(Side*105.,-209.,0);
+        Box("Steel",Portal+FVector(0,0,6.65),{23.,.7,2.8});
+        Box("MarketBeacon",Portal+FVector(0,.42,7.92),{22.,.12,.12});
     }
     for(auto P:{Event1,Event2}){
         Box("Terrazzo",P+FVector(47.,26.,.35),{36.,18.,.7});
@@ -601,6 +914,68 @@ void ASurveyPort::BuildInteriors()
         const FVector Out=P.Equals(Event1)?FVector(0,-1,0):FVector(1,0,0);
         FVector A=P+Out*(P.Equals(Event1)?91.:96.),B=A+Out*720.;B.Z=PlanGrade(B.X,B.Y)+.05;
         Girder("Terrazzo",A-FVector(0,0,.15),B-FVector(0,0,.15),10.,.3);
+    }
+    const auto StreetSections=MarketStreet();
+    for(int I=1;I<StreetSections.Num();++I){
+        const auto& A=StreetSections[I-1];
+        const auto& B=StreetSections[I];
+        Deck.Quad(A.Centre+A.Edge,A.Centre,B.Centre,B.Centre+B.Edge);
+        Deck.Quad(A.Centre,A.Centre-A.Edge,B.Centre-B.Edge,B.Centre);
+        const FVector Forward=(B.Centre-A.Centre).GetSafeNormal2D();
+        const FVector Side=FVector::CrossProduct(FVector::UpVector,Forward);
+        for(int S:{-1,1}){
+            FVector L=A.Centre+S*A.Edge,R=B.Centre+S*B.Edge;
+            Deck.Quad(L,R,R-FVector(0,0,3.),L-FVector(0,0,3.));
+            Girder("MarketBeacon",L+FVector(0,0,.016),R+FVector(0,0,.016),.12,.035);
+        }
+        if(HasShopBay(StreetSections,I)){
+            // Open shop bays face the footway. Their front edge shares the kerb elevation.
+            const int S=(I%12==0)?1:-1;
+            const FVector Door=A.Centre+S*A.Edge;
+            const FVector Back=Door+Side*S*5.;
+            // Inhabited frontage backs directly onto the arcade and stays under the rail envelope.
+            const FVector Block=Back+Side*S*5.7;
+            const FVector Survey=CityPoint(Block);
+            const double Height=FMath::Min(22.+(I%5)*5.,MetroRoofLimit(Survey.X,Survey.Y)-Block.Z-1.);
+            if(Height>5.){
+                const double Base=FMath::Min(Block.Z-1.,PlanGrade(Block.X,Block.Y)-2.);
+                const FVector Axis=Forward*10.;
+                const FVector Mid(Block.X,Block.Y,(Block.Z+Height+Base)*.5);
+                Girder("Glass",Mid-Axis,Mid+Axis,11.,Block.Z+Height-Base);
+                for(double Z=4.1;Z<Height;Z+=5.4){
+                    const FVector Level=Block+FVector(0,0,Z);
+                    Girder("Alloy",Level-Axis,Level+Axis,11.3,.32);
+                }
+                Girder("Shell",Block-Axis+FVector(0,0,Height),Block+Axis+FVector(0,0,Height),11.4,.50);
+            }
+            Girder("Terrazzo",Door-FVector(0,0,.13),Back-FVector(0,0,.13),10.,.26);
+            Girder("Enamel",Back-Forward*5.+FVector(0,0,1.7),Back+Forward*5.+FVector(0,0,1.7),.35,3.4);
+            for(int J:{-1,1}){
+                const FVector Foot=Door+Forward*(J*4.8)+Side*S*.4;
+                Box("Steel",Foot+FVector(0,0,1.75),{.26,.26,3.5});
+            }
+            Girder("Enamel",Door-Forward*5.+FVector(0,0,3.30),Door+Forward*5.+FVector(0,0,3.30),.40,.58);
+            Girder("Shell",Door+FVector(0,0,3.58),Back+FVector(0,0,3.58),10.4,.3);
+            Girder("Bronze",Back-Side*S*1.6-Forward*3.+FVector(0,0,.48),Back-Side*S*1.6+Forward*3.+FVector(0,0,.48),1.,.96);
+        }
+    }
+    for(bool Exhibit:{true,false}){
+        const auto& Plaza=Exhibit?StreetSections[2]:StreetSections[StreetSections.Num()-3];
+        const FVector Board=Plaza.Centre-Plaza.Edge*.50;
+        const FVector PanelSize=Exhibit?FVector(7.,.34,1.55):FVector(.34,7.,1.55);
+        Box("Steel",Board+FVector(0,0,1.),{.48,.48,2.});
+        Box("Enamel",Board+FVector(0,0,2.56),PanelSize);
+        for(int S:{-1,1}){
+            const FVector P=Plaza.Centre+Plaza.Edge*.68*S;
+            Box("Concrete",P+FVector(0,0,.24),{4.,1.4,.48});
+            if(Exhibit){
+                Box("Bronze",P+FVector(0,0,1.25),{.4,.36,2.});
+                Girder("Enamel",P+FVector(-1.,0,1.7),P+FVector(1.,0,3.6),1.2,.72);
+            }else{
+                Box("Bronze",P+FVector(0,0,.53),{4.2,1.5,.10});
+                Box("Steel",P+FVector(0,.65,.78),{4.1,.14,.5});
+            }
+        }
     }
     CityMode(false);
     // Cover all express spans. Station vestibules join the arched route at both ends.
@@ -692,5 +1067,7 @@ void ASurveyPort::BuildInteriors()
         Layer->AddInstances(Pair.Value,false,false,false);
     }
     Glass.Apply(Glazing,TEXT("/Game/Survey/Port/M_CurtainGlass"));
+    Canopy.Apply(Glazing,TEXT("/Game/Survey/Port/M_ArcadeGlass"),1);
     Deck.Apply(GlazedFloor,TEXT("/Game/Survey/Port/M_Terrazzo"));
+    ArcadeFloor.Apply(GlazedFloor,TEXT("/Game/Survey/Port/M_PolarCeramic"),1);
 }

@@ -34,8 +34,20 @@ bool FSettlementVisit::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Meridian port preserved"), bool(Port))) return false;
     const int Street = Port->CivicStreetStop();
     if (!TestTrue(TEXT("Express hub has a street exit"), Street != INDEX_NONE)) return false;
-    TestTrue(TEXT("Short walk from the street exit of the city express to exchange"),
-        FVector::Dist(Port->StopEye(Street), Exchange->ServicePoint()) < 6500.);
+    const auto PortFrame=Port->GetActorTransform();
+    const FVector Hall=Port->TradeHallLocal();
+    const FVector Counter=PortFrame.InverseTransformPosition(Exchange->ServicePoint())*.01;
+    TestTrue(TEXT("Exchange counter on occupied floor inside trade dome"),
+        FVector::Dist2D(Hall,Counter)<55. && FMath::Abs(Counter.Z-Hall.Z-1.85)<.02);
+    const FVector Start(Hall.X,Counter.Y-12.,Hall.Z+1.20);
+    const FVector Turn(Counter.X+1.80,Start.Y,Start.Z);
+    const FVector End(Turn.X,Counter.Y,Turn.Z);
+    auto Aisle=[&](FVector A,FVector B){
+        FHitResult H;
+        return !World->SweepSingleByChannel(H,PortFrame.TransformPosition(A*100.),PortFrame.TransformPosition(B*100.),
+            PortFrame.GetRotation(),ECC_GameTraceChannel1,FCollisionShape::MakeCapsule(33.,75.));
+    };
+    TestTrue(TEXT("Skywalk approach reaches the exchange counter"),Aisle(Hall+FVector(0,-210.,1.2),Start) && Aisle(Start,Turn) && Aisle(Turn,End));
     TestTrue(TEXT("Extraction site beyond city parcels"),
         FVector::Dist(Exchange->ServicePoint(), Quarry->ServicePoint()) > 550000.);
     TActorIterator<AQuarryBasaltOutcrop> Basalt(World);

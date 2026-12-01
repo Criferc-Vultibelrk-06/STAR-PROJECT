@@ -34,13 +34,14 @@ public:
     bool ContinueCheckpoint(bool Previous=false);
     void OpenDeveloperMenu();
     void ResetDeveloperPosition();
-    void TeleportDeveloper(FVector Eye);
+    void TeleportDeveloper(FVector Eye,FVector Facing=FVector::ZeroVector);
     void CancelTransit();
     bool SaveAndQuit();
     void OpenNavigation();
     void CloseNavigation();
     FString Notice;
     double NoticeUntil=0.;
+    bool InCabin() const { return bInCabin; }
     bool IsFlying() const { return bFlying; }
     bool IsOnExpress() const { return bRiding; }
     bool StartInteriorTrip(int Index);
@@ -68,9 +69,19 @@ private:
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<AActor> Ship;
     FVector Heading = FVector::YAxisVector;
-    double Pitch = 0;
+    double Pitch = 0; // Free look when walking.
+    FRotator FlightTilt = FRotator::ZeroRotator; // Relative to local level, yaw belongs to Heading.
     double JumpSpeed = 0;
     bool bFlying = false;
+    bool bInCabin=false;
+    double CabinYaw=0.;
+    UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> LadderStages;
+    float LadderExtension=1.f;
+    bool bLaddersDeployed=true;
+    void UpdateLadders(float Dt);
+    void EnterCabin(FVector LocalEye);
+    void TickCabin(APlayerController& PC,float Dt,float Dx);
+    void SetLaddersDeployed(bool Deployed);
     bool bRiding = false;
     UPROPERTY() TObjectPtr<ASurveyPort> Port;
     UPROPERTY() TObjectPtr<ASurveySettlement> Exchange;

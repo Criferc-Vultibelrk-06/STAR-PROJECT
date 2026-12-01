@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyVessel.h"
 #include "SurveyAtmosphereModel.h"
 #include "SurveySettlement.h"
 #include "SurveyPort.h"
@@ -87,16 +88,7 @@ AActor* MakeBody(UWorld* World)
     return Body;
 }
 
-void Box(AActor* Body, FVector Offset, FVector Size)
-{
-    auto* Mesh = NewObject<UStaticMeshComponent>(Body);
-    Mesh->SetupAttachment(Body->GetRootComponent());
-    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-    Mesh->SetRelativeLocation(Offset);
-    Mesh->SetRelativeScale3D(Size / 100.);
-    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->RegisterComponent();
-}
+
 
 }
 
@@ -155,15 +147,11 @@ void ASurveyPawn::BeginPlay()
     if(Port){
         const FVector Stand=Port->PadPosition(0),Up=Stand.GetSafeNormal();
         Ship->SetActorLocation(Stand+Up*ShipHeight);
-        SetActorLocation(Stand+Up*EyeHeight-FVector::YAxisVector*600.);
+        SetActorLocation(Stand+Up*EyeHeight+FVector::CrossProduct(Up,Heading).GetSafeNormal()*460.+Heading*220.);
     }
+    if(!Port) SetActorLocation(Surface(ShipPosition()+FVector::CrossProduct(ShipPosition().GetSafeNormal(),Heading).GetSafeNormal()*460.+Heading*220.,EyeHeight));
     Ship->SetActorRotation(FRotationMatrix::MakeFromZX(Ship->GetActorLocation().GetSafeNormal(),Heading).Rotator());
-    Box(Ship,FVector::ZeroVector,FVector(620,240,100));
-    Box(Ship,FVector(-55,0,-25),FVector(220,550,30));
-    Box(Ship,FVector(75,0,70),FVector(190,155,65));
-    for (int X : {-145,165})
-        for (int Y : {-86,86})
-            Box(Ship,FVector(X,Y,-130),FVector(36,28,180));
+    SurveyVessel::Build(*Ship,LadderStages);
 }
 double ASurveyPawn::Altitude() const
 {
@@ -185,6 +173,7 @@ void ASurveyPawn::Tick(float Dt)
     Super::Tick(Dt);
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !Ship) return;
+    UpdateLadders(Dt);
     if(bFirstTick){bFirstTick=false;ContinueCheckpoint();}
     if(NavigationPanel.IsValid()) return;
     if(PC->WasInputKeyJustPressed(EKeys::F10)){OpenDeveloperMenu();return;}
@@ -193,7 +182,21 @@ void ASurveyPawn::Tick(float Dt)
     float Dx,Dy;
     PC->GetInputMouseDelta(Dx,Dy);
     Heading=FVector::VectorPlaneProject(Heading,Up).GetSafeNormal().RotateAngleAxis(Dx*.16,Up);
-    Pitch=FMath::Clamp(Pitch+Dy*.16,-85.,85.);
+    if(bFlying && Dt>UE_SMALL_NUMBER)
+    {
+        // Vertical travel sets the aim angle. Only bank follows mouse velocity.
+        FlightTilt.Pitch=FMath::Clamp(FlightTilt.Pitch+.45*Dy,-32.,32.);
+        const double Blend=1.-FMath::Exp(-Dt/.24);
+        FlightTilt.Roll=FMath::Lerp(FlightTilt.Roll,FMath::Clamp(.25*Dx/Dt,-12.,12.),Blend);
+    }
+    else if(!bFlying) Pitch=FMath::Clamp(Pitch+Dy*.16,-85.,85.);
+    if(bInCabin)
+    {
+        if(PC->WasInputKeyJustPressed(EKeys::F5)) WriteCheckpoint();
+        if(PC->WasInputKeyJustPressed(EKeys::F9)){ContinueCheckpoint();return;}
+        TickCabin(*PC,Dt,Dx);
+        return;
+    }
     if(TravelTarget!=INDEX_NONE){
         AdvanceInteriorTrip(Dt);
         SetActorRotation(FRotationMatrix::MakeFromZX(GetActorLocation().GetSafeNormal(),Heading).Rotator());
@@ -236,20 +239,34 @@ void ASurveyPawn::Tick(float Dt)
         bRiding=false;
     }
     auto Axis = [PC](FKey A, FKey B) { return int(PC->IsInputKeyDown(A))-int(PC->IsInputKeyDown(B)); };
-    if (PC->WasInputKeyJustPressed(EKeys::E))
+    const bool Use=PC->WasInputKeyJustPressed(EKeys::E);
+    const bool Stand=PC->WasInputKeyJustPressed(EKeys::X);
+    if (bFlying && (Stand || (Use && SurfaceClearance()>=ShipHeight+35.)))
+    {
+        EnterCabin(SurveyVessel::AisleEye);
+        return;
+    }
+    if (!bFlying && Stand && FVector::Dist(P,ShipPosition())<850.)
+    {
+        const double Side=Ship->GetActorTransform().InverseTransformPosition(P).Y>=0.?1.:-1.;
+        EnterCabin(SurveyVessel::HatchEye*FVector(1,Side,1));
+        return;
+    }
+    if (Use)
     {
         if (!bFlying && FVector::Dist(P,Ship->GetActorLocation()) < 850.)
         {
             bFlying = true;
             P = Ship->GetActorLocation();
-            Ship->SetActorHiddenInGame(true);
+            Camera->SetRelativeLocation(SurveyVessel::SeatEye);
+            Heading=Ship->GetActorForwardVector();
             JumpSpeed = 0;
         }
         else if (bFlying && P.Size()-WalkingFloor(GetWorld(),P,ShipHeight) < ShipHeight+35.)
         {
             for (int32 Side = 0; Side < 8; ++Side)
             {
-                const FVector Direction = P + Heading.RotateAngleAxis(45. * Side, Up) * 520.;
+                const FVector Direction = P + Ship->GetActorForwardVector()*220. + Ship->GetActorRightVector()*(Side%2?-1.:1.)*(320.+60.*(Side/2));
                 const FVector Probe = Direction.GetSafeNormal() * (P.Size()-ShipHeight+EyeHeight+32.);
                 const double ExitFloor = FMath::Max(WalkingFloor(GetWorld(),Probe), P.Size()-ShipHeight-32.);
                 const FVector Exit = Direction.GetSafeNormal() * (ExitFloor+EyeHeight);
@@ -259,8 +276,9 @@ void ASurveyPawn::Tick(float Dt)
                     ECC_GameTraceChannel1, FCollisionShape::MakeCapsule(32.f, 75.f)))
                     continue;
                 P = Exit;
-                bFlying = false;
-                Ship->SetActorHiddenInGame(false);
+                bFlying = false; FlightTilt=FRotator::ZeroRotator;
+                Ship->SetActorRotation(FRotationMatrix::MakeFromZX(Up,Heading).ToQuat());
+                Camera->SetRelativeLocation(FVector::ZeroVector);
                 break;
             }
         }
@@ -270,7 +288,7 @@ void ASurveyPawn::Tick(float Dt)
     const bool Grounded=!bFlying && P.Size()-OldFloor<=EyeHeight+1.;
     Up = P.GetSafeNormal();
     const FVector Right = FVector::CrossProduct(Up,Heading).GetSafeNormal();
-    const FVector View = Heading.RotateAngleAxis(-Pitch,Right);
+    const FVector View = Heading.RotateAngleAxis(-FlightTilt.Pitch,Right);
     FVector Move = (bFlying ? View : Heading)*Axis(EKeys::W,EKeys::S) + Right*Axis(EKeys::D,EKeys::A);
     if (bFlying) Move += Up*Axis(EKeys::SpaceBar,EKeys::LeftControl);
     const double Cruise=FMath::Clamp(24000.+FMath::Max(0.,P.Size()-SurveyTerrain::MeanRadius-15000.)*1.8,24000.,8000000.);
@@ -306,11 +324,23 @@ void ASurveyPawn::Tick(float Dt)
     VerticalSpeed=(P.Size()-MoveStart.Size())/(100.*FMath::Max(RealDt,.0001f));
     SetActorLocation(P);
     Heading = FVector::VectorPlaneProject(Heading,P.GetSafeNormal()).GetSafeNormal();
-    SetActorRotation(FRotationMatrix::MakeFromZX(P.GetSafeNormal(),Heading).Rotator());
-    Camera->SetRelativeRotation(FRotator(Pitch,0,0));
+    const FQuat Level=FRotationMatrix::MakeFromZX(P.GetSafeNormal(),Heading).ToQuat();
+    if(bFlying)
+    {
+        // Limit the combined nose and wing drop as the skids approach support.
+        const double Clearance=FMath::Max(0.,P.Size()-Support-ShipHeight);
+        const double PitchLimit=FMath::RadiansToDegrees(Clearance/950.);
+        FlightTilt.Pitch=FMath::Clamp(FlightTilt.Pitch,-PitchLimit,PitchLimit);
+        const double NoseDrop=950.*FMath::Abs(FMath::DegreesToRadians(FlightTilt.Pitch));
+        const double RollLimit=FMath::RadiansToDegrees(FMath::Max(0.,Clearance-NoseDrop)/437.5);
+        FlightTilt.Roll=FMath::Clamp(FlightTilt.Roll,-RollLimit,RollLimit);
+    }
+    SetActorRotation(bFlying ? Level*FlightTilt.Quaternion() : Level);
+    Camera->SetRelativeRotation(bFlying ? FRotator::ZeroRotator : FRotator(Pitch,0,0));
     if (bFlying)
     {
         Ship->SetActorLocationAndRotation(P,GetActorRotation());
+        SetLaddersDeployed(SurfaceClearance()<ShipHeight+35.);
     }
 }
 ASurveySettlement* ASurveyPawn::NearbyDesk() const
@@ -320,6 +350,75 @@ ASurveySettlement* ASurveyPawn::NearbyDesk() const
     for (ASurveySettlement* Site : {Exchange.Get(), Quarry.Get()})
         if (Site && FVector::DistSquared(P, Site->ServicePoint()) <= FMath::Square(220.)) return Site;
     return nullptr;
+}
+
+void ASurveyPawn::SetLaddersDeployed(bool Deployed)
+{
+    bLaddersDeployed=Deployed;
+}
+
+void ASurveyPawn::UpdateLadders(float Dt)
+{
+    const float Next=FMath::FInterpConstantTo(LadderExtension,bLaddersDeployed?1.f:0.f,Dt,1.5f);
+    if(Next==LadderExtension) return;
+    LadderExtension=Next;
+    for(int I=0;I<LadderStages.Num();++I)
+    {
+        const int Stage=I%4;
+        const double Side=I<4?-1.:1.;
+        const FVector StowOffset(0,-Side*(17.+Stage*21.),10.+Stage*28.);
+        LadderStages[I]->SetRelativeLocation(StowOffset*(1.-Next));
+    }
+}
+
+void ASurveyPawn::EnterCabin(FVector LocalEye)
+{
+    bFlying=false;
+    bInCabin=true;
+    VerticalSpeed=JumpSpeed=Pitch=CabinYaw=0.;
+    Camera->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
+    SetActorLocationAndRotation(Ship->GetActorTransform().TransformPosition(LocalEye),Ship->GetActorQuat());
+    Heading=Ship->GetActorForwardVector();
+}
+
+void ASurveyPawn::TickCabin(APlayerController& PC,float Dt,float Dx)
+{
+    const FTransform Frame=Ship->GetActorTransform();
+    FVector Eye=Frame.InverseTransformPosition(GetActorLocation());
+    CabinYaw=FMath::UnwindDegrees(CabinYaw+Dx*.16);
+    const FRotator Look(0,CabinYaw,0);
+    auto Axis=[&PC](FKey A,FKey B){return int(PC.IsInputKeyDown(A))-int(PC.IsInputKeyDown(B));};
+    const FVector Input(Axis(EKeys::W,EKeys::S),Axis(EKeys::D,EKeys::A),0.);
+    Eye+=Look.RotateVector(Input.GetClampedToMaxSize(1.))*220.*FMath::Min(Dt,.05f);
+    // Walkable deck inset by the pilot's shoulder radius, ending behind the seat back.
+    Eye.X=FMath::Clamp(Eye.X,130.,460.);
+    const double AisleHalfWidth=Eye.X<332.?70.:86.;
+    Eye.Y=FMath::Clamp(Eye.Y,-AisleHalfWidth,AisleHalfWidth);
+    Eye.Z=SurveyVessel::AisleEye.Z;
+    SetActorLocationAndRotation(Frame.TransformPosition(Eye),Frame.GetRotation()*Look.Quaternion());
+    Heading=GetActorForwardVector();
+    Camera->SetRelativeRotation(FRotator(Pitch,0,0));
+    if(!PC.WasInputKeyJustPressed(EKeys::E)) return;
+    if(Eye.X>=350. && FMath::Abs(Eye.Y)<72.)
+    {
+        bFlying=true; bInCabin=false; Heading=Ship->GetActorForwardVector(); Pitch=0.;
+        SetActorLocationAndRotation(Frame.GetLocation(),Frame.GetRotation());
+        Camera->SetRelativeLocationAndRotation(SurveyVessel::SeatEye,FRotator::ZeroRotator);
+    }
+    else if(FMath::Abs(Eye.X-220.)<75. && FMath::Abs(Eye.Y)>50.)
+    {
+        const FVector Center=Frame.GetLocation();
+        if(Center.Size()-WalkingFloor(GetWorld(),Center,ShipHeight)>=ShipHeight+35.)
+        {Report(TEXT("Hatch locked while airborne"));return;}
+        const FVector Probe=Frame.TransformPosition(FVector(220,FMath::Sign(Eye.Y)*320.,0));
+        const FVector Up=Probe.GetSafeNormal();
+        const FVector Exit=Up*(WalkingFloor(GetWorld(),Probe)+EyeHeight);
+        if(GetWorld()->OverlapBlockingTestByChannel(Exit-Up*66.,FQuat::FindBetweenNormals(FVector::ZAxisVector,Up),
+            ECC_GameTraceChannel1,FCollisionShape::MakeCapsule(32.f,75.f)))
+        {Report(TEXT("Hatch exit obstructed"));return;}
+        bInCabin=false;SetActorLocation(Exit);
+    }
+    else Report(TEXT("Approach pilot seat or side hatch"));
 }
 
 bool ASurveyPawn::UseSurveyDesk()
@@ -405,7 +504,7 @@ void ASurveyHUD::DrawHUD()
     DrawText(FString::Printf(TEXT("%s   |   %03.0f deg   |   %s %.0f deg"),
         *(Distance>1000.?FString::Printf(TEXT("%.2f km"),Distance/1000.):FString::Printf(TEXT("%.0f m"),Distance)),
         Bearing,Relative<0?TEXT("Left"):TEXT("Right"),FMath::Abs(Relative)),White,32,55);
-    DrawText(FString::Printf(TEXT("%s   |   AGL %.1f m   |   Vertical %+.1f m/s"),Pilot->IsFlying()?TEXT("FLIGHT"):TEXT("SURFACE"),
+    DrawText(FString::Printf(TEXT("%s   |   AGL %.1f m   |   Vertical %+.1f m/s"),Pilot->IsFlying()?TEXT("FLIGHT"):Pilot->bInCabin?TEXT("CABIN"):TEXT("SURFACE"),
         Pilot->SurfaceClearance()/100.,Pilot->VerticalSpeed),White,32,83);
     if(Angle<.1 && Distance>4. && (Target-P).Dot(Pilot->Camera->GetForwardVector())>0.){
         const FVector Screen=Project(Target+TargetUp*100.);
@@ -446,5 +545,6 @@ void ASurveyHUD::DrawHUD()
     const FString Hint=Pilot->TransitHint();
     if(!Hint.IsEmpty())DrawText(Hint,Cyan,28,H-105);
     if(Pilot->NoticeUntil>GetWorld()->GetTimeSeconds()) DrawText(Pilot->Notice,White,28,H-76);
-    DrawText(TEXT("N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship   V Atmosphere   F10 Developer"),White,28,H-42);
+    if(Pilot->bInCabin) DrawText(TEXT("WASD Walk   E Use pilot seat / side hatch"),White,28,H-42);
+    else DrawText(TEXT("X Cabin   N Navigation   R Scan   M Mark   F5 Save   F9 Continue   E Ship   V Atmosphere   F10 Developer"),White,28,H-42);
 }

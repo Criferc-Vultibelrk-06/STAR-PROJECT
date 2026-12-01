@@ -1,4 +1,5 @@
 #include "SurveyMode.h"
+#include "SurveyVessel.h"
 #include "SurveyPort.h"
 #include "SurveyTerrain.h"
 #include "SurveyGeology.h"
@@ -137,9 +138,13 @@ bool ASurveyPawn::WriteCheckpoint()
     const FVector P=TravelTarget!=INDEX_NONE && Port?Port->StopEye(TravelTarget):bRiding && Port?Port->StationExit(Port->CityBound()):GetActorLocation();
     S->Version=2;
     S->Pilot=FSurveyFix::At(P);S->Vessel=FSurveyFix::At(ShipPosition());
-    S->Forward=Heading;S->ShipForward=Ship->GetActorForwardVector();S->Pitch=Pitch;
+    S->Forward=Heading;S->ShipForward=Ship->GetActorForwardVector();S->Pitch=Pitch;S->VesselTilt=FlightTilt;
     S->Flying=bFlying;S->PilotLanded=TravelTarget!=INDEX_NONE || bRiding || SurfaceClearance()<=(bFlying?221.:176.);
-    S->VesselLanded=!bFlying || S->PilotLanded;
+    S->VesselLanded=(!bFlying && !bInCabin) || (bFlying && S->PilotLanded);
+    if(bInCabin){
+        S->InCabin=true;S->CabinEye=Ship->GetActorTransform().InverseTransformPosition(P);S->CabinYaw=CabinYaw;
+        S->PilotLanded=false; S->VesselLanded=bLaddersDeployed;
+    }
     S->Marks=Marks;S->Destination=Destination;S->Generation=SaveGeneration+1;
     // Repeated saves at the same state (e.g. Save and quit followed by window
     // shutdown) must not evict the previous distinct generation.
@@ -212,8 +217,17 @@ bool ASurveyPawn::ContinueCheckpoint(bool Previous)
     const FVector Up=P.GetSafeNormal(),ShipUp=V.GetSafeNormal();
     Heading=Tangent(Best->Forward,Up); Pitch=FMath::Clamp(Best->Pitch,-85.,85.);
     SetActorLocationAndRotation(P,FRotationMatrix::MakeFromZX(Up,Heading).Rotator());
-    Ship->SetActorLocationAndRotation(V,FRotationMatrix::MakeFromZX(ShipUp,Tangent(Best->ShipForward,ShipUp)).Rotator());
-    Ship->SetActorHiddenInGame(bFlying);Camera->SetRelativeRotation(FRotator(Pitch,0.,0.));
+    FlightTilt=Best->VesselTilt;
+    const FQuat Level=FRotationMatrix::MakeFromZX(ShipUp,Tangent(Best->ShipForward,ShipUp)).ToQuat();
+    Ship->SetActorLocationAndRotation(V,Level*FlightTilt.Quaternion());
+    if(bFlying) SetActorRotation(Ship->GetActorQuat());
+    bInCabin=Best->InCabin;
+    if(bInCabin){
+        EnterCabin(Best->CabinEye);CabinYaw=Best->CabinYaw;Pitch=Best->Pitch;
+        SetActorRotation(Ship->GetActorQuat()*FRotator(0,CabinYaw,0).Quaternion());Heading=GetActorForwardVector();
+    }
+    Camera->SetRelativeLocationAndRotation(bFlying?SurveyVessel::SeatEye:FVector::ZeroVector,bFlying?FRotator::ZeroRotator:FRotator(Pitch,0.,0.));
+    SetLaddersDeployed(Best->VesselLanded);
     Marks=Best->Marks;Destination=Best->Destination;
     // Journal entries retain their stable IDs (20+). Remap retired pad IDs spatially.
     if(Port && Best->Version==1 && Destination!=1 && Destination<20){
