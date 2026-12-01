@@ -186,9 +186,9 @@ private:
 
     const TCHAR* Name() const
     {
-        constexpr const TCHAR* Names[] = {TEXT("V2-Approach-HUD"),TEXT("V6-Shade"),TEXT("V4-MesaTop-HUD"),
+        constexpr const TCHAR* PilotViewNames[] = {TEXT("V2-Approach-HUD"),TEXT("V6-Shade"),TEXT("V4-MesaTop-HUD"),
             TEXT("V3-CliffFoot"),TEXT("V5-Boundary")};
-        return Names[View];
+        return PilotViewNames[View];
     }
     void Key(FKey K, bool Down)
     {
