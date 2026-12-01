@@ -82,6 +82,15 @@ bool FTerrainGroupSampling::RunTest(const FString&)
     const FSample Again = Sample(Repeat, Probe);
     TestTrue(TEXT("Repeat seed reproduces the terrain and classification"),
         First.HeightCm == Again.HeightCm && First.Color == Again.Color && First.RegionIndex == Again.RegionIndex);
+    for (int32 I = 0; I < RegionCount; ++I)
+    {
+        const FRegion& Site = A.Regions[I];
+        const FRegion& Copy = Repeat.Regions[I];
+        TestTrue(FString::Printf(TEXT("Repeat seed reproduces the placement, family and shape of site %d"), I),
+            Site.Center == Copy.Center && Site.Seed == Copy.Seed && Site.Family == Copy.Family &&
+            Site.Variant == Copy.Variant && Site.StrikeRadians == Copy.StrikeRadians &&
+            Site.SizeMeters == Copy.SizeMeters && Site.ReliefMeters == Copy.ReliefMeters && Site.Aspect == Copy.Aspect);
+    }
     TestTrue(TEXT("Changing only the seed changes regions and sampled relief"),
         !A.Regions[0].Center.Equals(Other.Regions[0].Center, .001) &&
         FMath::Abs(First.HeightCm - Sample(Other, Probe).HeightCm) > .1);
