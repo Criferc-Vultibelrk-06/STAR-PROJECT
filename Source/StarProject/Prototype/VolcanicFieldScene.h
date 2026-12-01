@@ -58,6 +58,8 @@ class AVolcanicFieldPilot : public ASurveyPawn
     GENERATED_BODY()
 public:
     virtual void BeginPlay() override;
+    // Stage the pilot's physical viewing position on the isolated field.
+    void StageView(const FVector& Eye, const FVector& Aim);
 };
 
 // Reproducible isolated scene: /Engine/Maps/Entry?game=/Script/StarProject.VolcanicFieldMode

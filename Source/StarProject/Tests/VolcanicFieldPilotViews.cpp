@@ -2,6 +2,9 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/VolcanicFieldScene.h"
+#if __has_include("../SurveyVessel.h")
+#include "../SurveyVessel.h"
+#endif
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -153,6 +156,13 @@ public:
                 return Fail(TEXT("Pilot, flight state, HUD or parked vessel changed before exposure"));
             FVector Eye; FRotator Rotation;
             PC.GetPlayerViewPoint(Eye,Rotation);
+            if (View < 2 && (!Eye.Equals(RequestedEye,.5)
+                || Rotation.Vector().Dot(RequestedLook) < .99999))
+                return Fail(TEXT("Possessed flight camera missed the fixed eye position or aim"));
+#if __has_include("../SurveyVessel.h")
+            if (View < 2 && (Pilot.Ship->IsHidden() || !Pilot.Camera->GetRelativeLocation().Equals(SurveyVessel::SeatEye,.1)))
+                return Fail(TEXT("Cockpit view requires the visible vessel and physical pilot seat"));
+#endif
             Test.AddInfo(FString::Printf(TEXT("%s actual camera %s rotation %s; altitude %.3f m AGL %.3f m; ship distance %.3f m; %s"),
                 Name(), *Eye.ToString(), *Rotation.ToString(),Pilot.Altitude()*.01,Pilot.SurfaceClearance()*.01,
                 FVector::Distance(Eye,Pilot.ShipPosition())*.01,Pilot.IsFlying()?TEXT("FLIGHT"):TEXT("SURFACE")));
@@ -179,6 +189,7 @@ private:
     APlayerController& PC;
     FString Dir, Image;
     FVector Parked{};
+    FVector RequestedEye{}, RequestedLook{};
     FVector2D LandingSite{};
     uint64 LastFrame = MAX_uint64;
     int32 View = -1, Frames = 0;
@@ -202,8 +213,9 @@ private:
     }
     void Pose(const FVector& Eye, const FVector& Aim)
     {
-        Pilot.SetActorLocation(Eye);
-        Look(Aim-Eye);
+        RequestedEye = Eye;
+        RequestedLook = (Aim-Eye).GetSafeNormal();
+        Pilot.StageView(Eye,Aim);
         Pilot.Camera->FieldOfView = 65.f;
         Field.UpdateFieldDetail(Eye);
     }
