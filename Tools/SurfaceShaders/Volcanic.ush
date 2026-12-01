@@ -1,0 +1,90 @@
+// Volcanic surface: Custom-node body of M_VolcanicSurface (Tools/BuildVolcanicSurfaceMaterial.py).
+// Inputs
+//   P       position in cm relative to TileOrigin (small numbers, so tiling stays precise on the planet)
+//   Up      local vertical (unit, world space), from the planet centre
+//   W       vertex colour RGB = terrain material weights: R exposed rock, G surface cover, B ejecta
+//   SideRock, TopRock, Talus, Cover   RGBA tiles: colour gain, normal XY, roughness
+//   Tiles   metres per tile: rock, talus, cover, macro variation
+//   Slopes  degrees: talus start, talus full, cliff start, cliff full
+//   Blend   bench dust threshold, crevice fill on talus, height-blend depth, normal strength
+//   Mode    use vertex weights (1) or slope only (0), planar top projection only (debug), -, -
+//   RockTint, RockTint2, TalusTint, CoverTint, CoverTint2, EjectaTint   linear base colours
+//   Rough   roughness offsets: rock, talus, cover
+// Outputs: base colour (return), NormalWS (world-space normal), Roughness.
+#define VOLCANIC_TAP(T, uv) T.SampleGrad(T##Sampler, uv, ddx(uv), ddy(uv))
+
+float3 N = normalize(Parameters.TangentToWorld[2]);
+float3 U = normalize(Up);
+float3 E = normalize(cross(abs(U.z) < .99 ? float3(0., 0., 1.) : float3(1., 0., 0.), U));
+float3 V = cross(U, E);
+
+// Tangent-frame coordinates in metres. Side projections keep V on the local vertical, so columnar
+// joints stand upright on every cliff, at the same physical scale as on the flats.
+float3 q = P * .01;
+float3 t = float3(dot(q, E), dot(q, V), dot(q, U));
+float3 n = float3(dot(N, E), dot(N, V), dot(N, U));
+float slope = degrees(acos(saturate(n.z)));
+float3 bw = pow(abs(n), 4.);
+bw /= max(bw.x + bw.y + bw.z, 1e-5);
+float topOnly = step(.5, Mode.y);
+bw = lerp(bw, float3(0., 0., 1.), topOnly);
+float sxn = n.x >= 0. ? 1. : -1.;
+float syn = n.y >= 0. ? -1. : 1.;
+float2 uvX = float2(t.y * sxn, -t.z), uvY = float2(t.x * syn, -t.z), uvZ = float2(t.x, -t.y);
+float3 axX = V * sxn, axY = E * syn;
+
+// Fade fine normals where a pixel covers a large part of a tile.
+float fade = 1. - smoothstep(.04, .25, length(fwidth(uvZ / Tiles.x)));
+
+// Rock: column sides on steep projections, column tops (or the side tile, in the debug mode) on top.
+float4 rX = VOLCANIC_TAP(SideRock, uvX / Tiles.x);
+float4 rY = VOLCANIC_TAP(SideRock, uvY / Tiles.x);
+float4 rZ = lerp(VOLCANIC_TAP(TopRock, uvZ / Tiles.x), VOLCANIC_TAP(SideRock, uvZ / Tiles.x), topOnly);
+float4 tX = VOLCANIC_TAP(Talus, uvX / Tiles.y);
+float4 tY = VOLCANIC_TAP(Talus, uvY / Tiles.y);
+float4 tZ = VOLCANIC_TAP(Talus, uvZ / Tiles.y);
+float4 cX = VOLCANIC_TAP(Cover, uvX / Tiles.z);
+float4 cY = VOLCANIC_TAP(Cover, uvY / Tiles.z);
+float4 cZ = VOLCANIC_TAP(Cover, uvZ / Tiles.z);
+float4 rock = bw.x * rX + bw.y * rY + bw.z * rZ;
+float4 talus = bw.x * tX + bw.y * tY + bw.z * tZ;
+float4 cover = bw.x * cX + bw.y * cY + bw.z * cZ;
+float3 rockN = bw.x * (axX * (rX.g * 2. - 1.) - U * (rX.b * 2. - 1.)) + bw.y * (axY * (rY.g * 2. - 1.) - U * (rY.b * 2. - 1.)) + bw.z * (E * (rZ.g * 2. - 1.) - V * (rZ.b * 2. - 1.));
+float3 talusN = bw.x * (axX * (tX.g * 2. - 1.) - U * (tX.b * 2. - 1.)) + bw.y * (axY * (tY.g * 2. - 1.) - U * (tY.b * 2. - 1.)) + bw.z * (E * (tZ.g * 2. - 1.) - V * (tZ.b * 2. - 1.));
+float3 coverN = bw.x * (axX * (cX.g * 2. - 1.) - U * (cX.b * 2. - 1.)) + bw.y * (axY * (cY.g * 2. - 1.) - U * (cY.b * 2. - 1.)) + bw.z * (E * (cZ.g * 2. - 1.) - V * (cZ.b * 2. - 1.));
+
+// Large-scale variation, so the cover and rock tint don't repeat at a distance.
+float2 m1 = uvZ / Tiles.w, m2 = uvZ / (Tiles.w * .37);
+float macro = saturate(.5 + (VOLCANIC_TAP(Cover, m1).r - .5) * 2.2 + (VOLCANIC_TAP(Talus, m2).r - .5) * .8);
+
+// Layer weights. The terrain weights decide where rock is exposed; the slope decides whether that
+// rock is cliff, talus or a dusted bench.
+// Without vertex weights, rock comes from slope alone: talus angles at the art pass's talus weight,
+// cliffs at full rock. Rock on flat crowns (Cinder) needs the vertex weights.
+float rockW = Mode.x > .5 ? W.r : max(.6 * smoothstep(Slopes.x - 4., Slopes.y, slope), smoothstep(Slopes.z - 12., Slopes.w, slope));
+float cliff = smoothstep(Slopes.z, Slopes.w, slope);
+float scree = smoothstep(Slopes.x, Slopes.y, slope) * (1. - cliff);
+cliff *= saturate(rockW * 1.5);
+scree *= saturate(rockW * 2.5);
+float flatRock = saturate((rockW - Blend.x) / max(1. - Blend.x, .01)) * saturate(1. - cliff - scree);
+float3 w = float3(cliff + flatRock, scree, 0.);
+// Dust or scoria settles into the low crevices between talus blocks.
+float fill = w.y * Blend.y * saturate(1. - talus.r * 1.3);
+w.y -= fill;
+w.z = saturate(1. - w.x - w.y);
+
+// Height blend: the higher texture wins near each transition, over Blend.z of gain.
+float3 h = float3(rock.r, talus.r, cover.r);
+float3 hw = (w + h * Blend.z) * step(1e-4, w);
+float3 b = max(hw - (max(hw.x, max(hw.y, hw.z)) - Blend.z), 0.);
+b /= max(b.x + b.y + b.z, 1e-5);
+
+float3 rockCol = lerp(RockTint, RockTint2, macro) * lerp(.55, 1.45, rock.r);
+float3 talusCol = TalusTint * lerp(.6, 1.4, talus.r) * lerp(.9, 1.1, macro);
+float3 coverCol = lerp(CoverTint, CoverTint2, macro) * lerp(.8, 1.2, cover.r);
+float3 color = b.x * rockCol + b.y * talusCol + b.z * coverCol;
+color = lerp(color, EjectaTint * lerp(.8, 1.2, cover.r), saturate(W.b) * step(.5, Mode.x));
+
+Roughness = saturate(b.x * (rock.a + Rough.x) + b.y * (talus.a + Rough.y) + b.z * (cover.a + Rough.z));
+NormalWS = normalize(N + (b.x * rockN + b.y * talusN + b.z * coverN) * Blend.w * fade);
+return color;
