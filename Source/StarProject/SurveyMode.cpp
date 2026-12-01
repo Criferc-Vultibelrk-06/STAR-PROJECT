@@ -443,6 +443,8 @@ void ASurveyHUD::DrawHUD()
             }
         }
     }
+    FSurveySiteApproach Site;
+    if(Pilot->IsFlying() && Pilot->SiteApproach(Site)) DrawSiteApproach(*Pilot,Site);
     const FString Hint=Pilot->TransitHint();
     if(!Hint.IsEmpty())DrawText(Hint,Cyan,28,H-105);
     if(Pilot->NoticeUntil>GetWorld()->GetTimeSeconds()) DrawText(Pilot->Notice,White,28,H-76);

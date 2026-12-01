@@ -5,6 +5,7 @@
 #include "SurveyAtmosphereModel.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -116,6 +117,152 @@ ASurveySettlement::ASurveySettlement()
     BenchLight->SetCastShadows(false);
     BenchLight->SetMaxDrawDistance(7000.f);
     BenchLight->MaxDistanceFadeRange = 2000.f;
+
+    // Landing apron. Its frame is levelled on the local vertical in OnConstruction, so the
+    // deck stays flat for the hull even where the yard's terrain-fitted frame is tilted.
+    ApronFrame = CreateDefaultSubobject<USceneComponent>(TEXT("ApronFrame"));
+    ApronFrame->SetupAttachment(RootComponent);
+    ApronFrame->SetMobility(EComponentMobility::Static);
+    Apron = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ApronDeck"));
+    Apron->SetupAttachment(ApronFrame);
+    Apron->SetMobility(EComponentMobility::Static);
+    Apron->SetStaticMesh(Cube.Object);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paving(TEXT("/Game/Survey/Port/M_Asphalt"));
+    if (Paving.Succeeded()) Apron->SetMaterial(0, Paving.Object);
+    Apron->SetCollisionProfileName(TEXT("BlockAll"));
+    Apron->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Block);
+    Apron->SetCanEverAffectNavigation(false);
+    auto MakeOverlay = [this](const TCHAR* Name, UMaterialInterface* Material)
+    {
+        auto* Layer = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+        Layer->SetupAttachment(ApronFrame);
+        Layer->SetMobility(EComponentMobility::Static);
+        Layer->SetStaticMesh(Cube.Object);
+        Layer->SetMaterial(0, Material);
+        // Paint and lamps must never become support: the legs read the deck itself.
+        Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Layer->SetCastShadow(false);
+        Layer->SetCanEverAffectNavigation(false);
+        return Layer;
+    };
+    ApronMarkings = MakeOverlay(TEXT("ApronMarkings"), SiteMeshes[Marking]->GetMaterial(0));
+    ApronLights = MakeOverlay(TEXT("ApronLights"), SiteMeshes[Luminaire]->GetMaterial(0));
+}
+
+namespace QuarryApron
+{
+// Site metres: south-west of the arcade, clear of the headframe (north-west), the
+// silos (north-east) and the basalt outcrop (south-east, about 12 m from the deck edge).
+constexpr double East = -15., North = -16.;
+constexpr double Half = 8.;        // 16 m square, about 2.5x the hull's span
+constexpr double Rise = .3;        // deck top above the highest ground under it
+constexpr double Footing = .6;     // plinth depth below the lowest ground under it
+constexpr double Gate = 40.;       // clears the 12 m headframe with margin
+constexpr double Capture = 30.;
+constexpr double Approach = 2000.;
+}
+
+void ASurveySettlement::BuildApron()
+{
+    const bool bDeck = HasLandingDeck();
+    Apron->SetVisibility(bDeck);
+    Apron->SetCollisionEnabled(bDeck ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    ApronMarkings->SetVisibility(bDeck);
+    ApronLights->SetVisibility(bDeck);
+    ApronMarkings->ClearInstances();
+    ApronLights->ClearInstances();
+    if (!bDeck) return;
+
+    // Block-scope copies, for the same unity-build reason as USING_MERIDIAN_SITE_PARTS.
+    constexpr double East = QuarryApron::East, North = QuarryApron::North, Half = QuarryApron::Half;
+    constexpr double Rise = QuarryApron::Rise, Footing = QuarryApron::Footing;
+    const FTransform Site = GetActorTransform();
+    const FVector Seed = Site.TransformPosition(FVector(East, North, 0.) * 100.);
+    const FVector Up = Seed.GetSafeNormal();
+    const FVector Forward = FVector::VectorPlaneProject(Site.GetUnitAxis(EAxis::X), Up).GetSafeNormal();
+    const FVector Right = FVector::CrossProduct(Up, Forward);
+    double High = -TNumericLimits<double>::Max(), Low = TNumericLimits<double>::Max();
+    constexpr int Steps = 8;
+    for (int A = -Steps/2; A <= Steps/2; ++A)
+        for (int B = -Steps/2; B <= Steps/2; ++B)
+        {
+            const FVector P = Seed + (Forward * A + Right * B) * (Half * 100. / (Steps/2));
+            const double Ground = (MeridianSites::SurfaceAt(P) - Seed).Dot(Up);
+            High = FMath::Max(High, Ground);
+            Low = FMath::Min(Low, Ground);
+        }
+    const FTransform Deck(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), Seed + Up * (High + Rise * 100.));
+    ApronFrame->SetRelativeTransform(Deck.GetRelativeTransform(Site));
+    const double Depth = High - Low + (Rise + Footing) * 100.;
+    Apron->SetRelativeTransform(FTransform(FQuat::Identity, FVector(0., 0., -Depth * .5),
+        FVector(Half * 2., Half * 2., Depth * .01)));
+
+    // Deck-local metres; overlays sit 1 cm proud of the paving.
+    TArray<FTransform> Paint, Lamps;
+    auto Strip = [&Paint](double X, double Y, double L, double W)
+    {
+        Paint.Emplace(FQuat::Identity, FVector(X, Y, .015) * 100., FVector(L, W, .01));
+    };
+    constexpr double Edge = Half - .6, TouchBox = 3.6;
+    for (int S : {-1, 1})
+    {
+        Strip(0., S * Edge, Edge * 2. + .3, .3);
+        Strip(S * Edge, 0., .3, Edge * 2. + .3);
+        // Touchdown box sized for the four legs with about a metre and a half to spare.
+        Strip(0., S * TouchBox, TouchBox * 2. + .2, .2);
+        Strip(S * TouchBox, 0., .2, TouchBox * 2. + .2);
+    }
+    // Arrow along the deck's forward axis, pointing from the apron toward the arcade side.
+    Strip(Edge - 1.6, 0., 1.4, .3);
+    for (int I = 0; I < 9; ++I)
+    {
+        const double T = -Half + .25 + I * (Half * 2. - .5) / 8.;
+        for (int S : {-1, 1})
+        {
+            Lamps.Emplace(FQuat::Identity, FVector(T, S * (Half - .2), .06) * 100., FVector(.22, .22, .12));
+            if (I > 0 && I < 8)
+                Lamps.Emplace(FQuat::Identity, FVector(S * (Half - .2), T, .06) * 100., FVector(.22, .22, .12));
+        }
+    }
+    ApronMarkings->AddInstances(Paint, false, false, false);
+    ApronLights->AddInstances(Lamps, false, false, false);
+}
+
+FSurveyLandingDeck ASurveySettlement::LandingDeck() const
+{
+    FSurveyLandingDeck Deck;
+    if (!HasLandingDeck()) return Deck;
+    const FTransform Frame = ApronFrame->GetComponentTransform();
+    Deck.Label = TEXT("QUARRY 04 APRON");
+    Deck.Centre = Frame.GetLocation();
+    Deck.Up = Frame.GetUnitAxis(EAxis::Z);
+    Deck.Forward = Frame.GetUnitAxis(EAxis::X);
+    Deck.HalfLength = Deck.HalfWidth = QuarryApron::Half * 100.;
+    Deck.GateHeight = QuarryApron::Gate * 100.;
+    Deck.CaptureRadius = QuarryApron::Capture * 100.;
+    Deck.ApproachRadius = QuarryApron::Approach * 100.;
+    return Deck;
+}
+
+bool ASurveySettlement::SupportsShip(const FTransform& Hull, double Tolerance) const
+{
+    if (!HasLandingDeck() || !Apron->IsCollisionEnabled()) return false;
+    const FVector Up = Hull.GetUnitAxis(EAxis::Z);
+    const FVector DeckUp = ApronFrame->GetComponentTransform().GetUnitAxis(EAxis::Z);
+    if (Up.Dot(DeckUp) < .995) return false;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(SurveySkidContact), false);
+    for (const FVector& Leg : SurveyHull::SkidFeet)
+    {
+        const FVector Foot = Hull.TransformPosition(Leg);
+        FHitResult Hit;
+        // Start inside the leg so a foot resting a few millimetres into the paving still
+        // reports the deck, and stop just beyond the pawn's disembark tolerance.
+        if (!GetWorld()->LineTraceSingleByChannel(Hit, Foot + Up * 60., Foot - Up * Tolerance,
+                ECC_GameTraceChannel1, Query)
+            || Hit.GetComponent() != Apron || Hit.ImpactNormal.Dot(DeckUp) < .95)
+            return false;
+    }
+    return true;
 }
 
 void ASurveySettlement::InstallSites(UWorld* World, const ASurveyPort& Port)
@@ -207,6 +354,7 @@ void ASurveySettlement::OnConstruction(const FTransform& Transform)
     Super::OnConstruction(Transform);
     SurveyGeologyMesh::LoadSection(*Specimen, TEXT("MeridianVentifact.obj"), false);
     UpdateGauge();
+    BuildApron();
     USING_MERIDIAN_SITE_PARTS
     TArray<FTransform> Parts[Count];
     // Metres, referenced to each site's surveyed tangent plane. Meshes are one metre.

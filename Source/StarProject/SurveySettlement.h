@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SurveyRoute.h"
 #include "SurveySettlement.generated.h"
 
 class UHierarchicalInstancedStaticMeshComponent;
+class UInstancedStaticMeshComponent;
 class UTextRenderComponent;
 
 // A street-level service building at Civic Commons or a satellite extraction yard.
@@ -22,8 +24,19 @@ public:
     void SwitchLockerValve();
     double LockerPressure() const;
     bool IsVenting() const { return bVenting; }
+    // Field sites carry a level landing apron beside the core yard.
+    bool HasLandingDeck() const { return bQuarry; }
+    FSurveyLandingDeck LandingDeck() const;
+    // True only when every landing leg of the hull rests on this site's apron.
+    bool SupportsShip(const FTransform& Hull, double Tolerance = SurveyHull::ContactTolerance) const;
+    const class UStaticMeshComponent* ApronSurface() const { return Apron; }
 
 private:
+    UPROPERTY() TObjectPtr<USceneComponent> ApronFrame;
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> Apron;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ApronMarkings;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ApronLights;
+    void BuildApron();
     double InitialPressurePa = 75000.;
     double ReservoirPa = 75000.;
     double ValveChangedAt = 0.;

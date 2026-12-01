@@ -5,6 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/HUD.h"
 #include "SurveyJournal.h"
+#include "SurveyRoute.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
@@ -51,6 +52,13 @@ public:
     double Altitude() const;
     double SurfaceClearance() const;
     FVector ShipPosition() const { return Ship->GetActorLocation(); }
+
+    // --- Field route (SurveyRoute.cpp) ---------------------------------------
+    // Landing guidance for the authored site that holds the selected waypoint.
+    // Reads the current destination; never changes it or the journal.
+    bool SiteApproach(FSurveySiteApproach& Out) const;
+    friend class FExchangeToQuarryRoute;
+    // --- end field route -----------------------------------------------------
 private:
     friend class ASurveyHUD;
     friend class FDeveloperMenuActions;
@@ -85,6 +93,7 @@ class ASurveyHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     void DrawAtmosphereInstruments(const ASurveyPawn& Pilot);
+    void DrawSiteApproach(const ASurveyPawn& Pilot, const FSurveySiteApproach& Site); // SurveyRoute.cpp
 };
 
 UCLASS()
