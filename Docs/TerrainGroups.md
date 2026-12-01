@@ -76,4 +76,27 @@ Meridian's 29.9 kPa CO₂ atmosphere is about 50 times denser than Mars's, so sa
 - Place one variant at a cube-face seam and one near a pole.
 - Repeat the Family A pair on Meridian and Cinder from the same viewpoints. The pair should read as the same landform in different conditions.
 
+## First prototype: visual acceptance
+
+**Scope.** One Family A tableland on Meridian, placed as feature records rather than hand-sculpted terrain: a plateau edge with a 2–4 km scarp, one detached mesa and one butte in front of it, and the boundary apron down to the surrounding plain. Put it 8–20 km from Quarry 04, clear of the port, the express line and the existing ridge and basin, so the existing route and its tests are unaffected. Use the current sun, sky atmosphere and rock meshes. The prototype is accepted when every fixed view below passes, under the existing sun and from the same camera positions on every run.
+
+**Fixed views.** Capture these from an automation test, as the route tests do. Keep the HUD on in V2 and V4 so altitude and AGL can be read off the frame.
+
+| View | Camera | Passes when |
+|---|---|---|
+| V1 Overview | 10 km out, 3 km up, looking at the scarp | It reads as a flat-topped tableland with one continuous scarp line, not as noise hills. The mesa and butte separate from the plateau in silhouette. There's no faceting visible along the skyline. |
+| V2 Approach | 500 m from the scarp, level with its mid-height | Two to four benches read as separate bands. The cliff band and the 30–35° talus apron meet at a visible slope break. The scarp height read from the HUD falls in 80–600 m. |
+| V3 Cliff foot | Eye height on the talus, looking up the cliff | Vertical jointing reads as columns 0.3–3 m across. The cliff texture doesn't stretch. Rock scatter is densest at the cliff foot and thins outward. No rock floats above or sinks below the surface by more than 5 cm. |
+| V4 Mesa top | Ship landed on the top, pilot exited, looking toward the edge | The top is flat enough to land and walk. It carries ochre dust and scattered wind-faceted blocks. The edge is a clear drop, not a rounded hump. |
+| V5 Boundary | Eye height on the plain, 300–800 m from the scarp foot, looking back | The apron blends into the plain with no seam, material step or change in contact height. The plain's material and scatter continue unchanged past the apron. |
+| V6 Shade | V2 repeated on a scarp facing away from the sun | The shadowed cliff still separates from its talus and from the sky, without falling to flat black. |
+
+**Contact and movement.** Every view's ground must also be the collision ground. `MeshContact` stays within 2 cm across the prototype. The real pawn can walk from the plain up the apron and across the talus to the cliff foot. The ship can land on the mesa top and on the plain at the scarp foot, and the pilot can exit and reboard at both.
+
+**Materials and scale.** Cliffs are dark grey-brown basalt; flats and talus tops carry ochre dust. Texture tiling isn't visible at 500 m. At least one view includes an object of known size, such as the 6 m ship.
+
+**Cost.** Record frame time and draw calls at V1 and V2, on the same hardware and resolution, with and without the prototype placed. Report the difference; anything over 10% at V2 needs an explanation before more families are built.
+
+**Reject if any of these appear:** stair-stepped or terraced artefacts that aren't authored benches; visible chunk borders or popping between LOD levels during the V1→V2 approach; rocks intersecting the cliff face; a landing or walk that falls through, or stands visibly above, the drawn surface.
+
 This brief is separate from the Exchange to Quarry 04 route work. The repository administrator decides commit and merge handling.
