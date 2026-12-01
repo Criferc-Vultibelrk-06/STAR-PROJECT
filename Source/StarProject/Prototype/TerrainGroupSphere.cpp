@@ -54,7 +54,8 @@ TerrainAdaptiveMesh::FMesh ATerrainGroupSphere::BuildExhibitMesh(int32 BodyIndex
         return TerrainAdaptiveMesh::FSample{Direction * (Planet.RadiusCm + S.HeightCm), S.HeightCm, S.Color};
     };
     // 0.96 cm on the 120 m exhibit and 1.28 cm on the 160 m exhibit.
-    return TerrainAdaptiveMesh::Build(Patches, Sample, Levels, Planet.RadiusCm * .00008);
+    const double ToleranceCm = Planet.RadiusCm * .00008;
+    return TerrainAdaptiveMesh::Build(Patches, Sample, Levels, ToleranceCm, 4. * ToleranceCm);
 }
 
 void ATerrainGroupSphere::RebuildSurface()
