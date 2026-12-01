@@ -12,13 +12,6 @@ const FFaceAxes CubeFaces[] = {
     {{0,1,0}, {-1,0,0}, {0,0,1}}, {{0,-1,0}, {1,0,0}, {0,0,1}},
     {{0,0,1}, {1,0,0}, {0,1,0}}, {{0,0,-1}, {1,0,0}, {0,-1,0}}
 };
-
-struct FSurfaceVertex
-{
-    FVector Position;
-    FVector Normal = FVector::ZeroVector;
-    FLinearColor Color;
-};
 }
 
 ATerrainGroupSphere::ATerrainGroupSphere()
@@ -44,69 +37,29 @@ void ATerrainGroupSphere::OnConstruction(const FTransform& Transform)
     RebuildSurface();
 }
 
+TerrainAdaptiveMesh::FMesh ATerrainGroupSphere::BuildExhibitMesh(int32 BodyIndex, int32 Levels)
+{
+    const auto& Planet = TerrainGroups::DemoPlanet(FMath::Clamp(BodyIndex, 0, TerrainGroups::DemoPlanetCount - 1));
+    TArray<TerrainAdaptiveMesh::FPatch> Patches;
+    constexpr int32 HalfSpan = CellsPerFace * TerrainAdaptiveMesh::CellSpan / 2;
+    for (const FFaceAxes& Face : CubeFaces)
+    {
+        const FIntVector Origin = (Face.Normal - Face.U - Face.V) * HalfSpan;
+        Patches.Add({Origin, Face.U, Face.V, {CellsPerFace, CellsPerFace}});
+    }
+    const auto Sample = [&Planet](FIntVector Point)
+    {
+        const FVector Direction = FVector(Point).GetSafeNormal();
+        const auto S = TerrainGroups::Sample(Planet, Direction);
+        return TerrainAdaptiveMesh::FSample{Direction * (Planet.RadiusCm + S.HeightCm), S.HeightCm, S.Color};
+    };
+    // 0.96 cm on the 120 m exhibit and 1.28 cm on the 160 m exhibit.
+    return TerrainAdaptiveMesh::Build(Patches, Sample, Levels, Planet.RadiusCm * .00008);
+}
+
 void ATerrainGroupSphere::RebuildSurface()
 {
-    constexpr int32 Cells = CellsPerFace;
-    constexpr int32 VerticesPerEdge = Cells + 1;
-    const TerrainGroups::FPlanet& Planet = TerrainGroups::DemoPlanet(FMath::Clamp(PlanetIndex, 0, 1));
-    TArray<int32> Indices;
-    Indices.Reserve(Cells * Cells * 6);
-    for (int32 Y = 0; Y < Cells; ++Y)
-        for (int32 X = 0; X < Cells; ++X)
-        {
-            const int32 A = Y * VerticesPerEdge + X, B = A + 1, C = A + VerticesPerEdge;
-            Indices.Append({A, C, B, B, C, C + 1});
-        }
-
-    // Integer cube coordinates identify shared vertices along edges and at three-face corners.
-    // Compute area-weighted normals over *all* incident faces before splitting the mesh into chunks.
-    TMap<FIntVector, int32> VertexByPoint;
-    TArray<FSurfaceVertex> Surface;
-    TArray<int32> FaceVertices[UE_ARRAY_COUNT(CubeFaces)];
+    const auto Mesh = BuildExhibitMesh(PlanetIndex, RefinementLevels);
     for (int32 Face = 0; Face < Faces.Num(); ++Face)
-    {
-        const FFaceAxes& Axes = CubeFaces[Face];
-        TArray<int32>& Grid = FaceVertices[Face];
-        Grid.Reserve(VerticesPerEdge * VerticesPerEdge);
-        for (int32 Y = 0; Y <= Cells; ++Y)
-            for (int32 X = 0; X <= Cells; ++X)
-            {
-                const FIntVector Point = Axes.Normal * Cells + Axes.U * (2 * X - Cells) + Axes.V * (2 * Y - Cells);
-                if (const int32* Existing = VertexByPoint.Find(Point))
-                {
-                    Grid.Add(*Existing);
-                    continue;
-                }
-                const FVector Direction = FVector(Point).GetSafeNormal();
-                const TerrainGroups::FSample Sample = TerrainGroups::Sample(Planet, Direction);
-                const int32 Index = Surface.Add({Direction * (Planet.RadiusCm + Sample.HeightCm), FVector::ZeroVector, Sample.Color});
-                VertexByPoint.Add(Point, Index);
-                Grid.Add(Index);
-            }
-
-        for (int32 K = 0; K < Indices.Num(); K += 3)
-        {
-            FSurfaceVertex& A = Surface[Grid[Indices[K]]];
-            FSurfaceVertex& B = Surface[Grid[Indices[K + 1]]];
-            FSurfaceVertex& C = Surface[Grid[Indices[K + 2]]];
-            const FVector Normal = FVector::CrossProduct(C.Position - A.Position, B.Position - A.Position);
-            A.Normal += Normal;
-            B.Normal += Normal;
-            C.Normal += Normal;
-        }
-    }
-
-    for (int32 Face = 0; Face < Faces.Num(); ++Face)
-    {
-        TArray<FVector> Vertices, Normals;
-        TArray<FLinearColor> Colors;
-        for (const int32 Index : FaceVertices[Face])
-        {
-            const FSurfaceVertex& Vertex = Surface[Index];
-            Vertices.Add(Vertex.Position);
-            Normals.Add(Vertex.Normal.GetSafeNormal());
-            Colors.Add(Vertex.Color);
-        }
-        Faces[Face]->CreateMeshSection_LinearColor(0, Vertices, Indices, Normals, {}, Colors, {}, true);
-    }
+        TerrainAdaptiveMesh::CreateSection(Mesh, Face, *Faces[Face]);
 }
