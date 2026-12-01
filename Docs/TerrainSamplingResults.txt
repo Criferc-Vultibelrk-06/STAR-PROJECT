@@ -1,0 +1,134 @@
+Scoped extracts from Unreal automation reports and native logs
+
+Engine: Unreal Engine 5.8.4 CL 58902052, Win64 Development Editor.
+Final terrain source: fd40d092d02f032c69170d858950254a9412e750.
+Fixture validation: terrain source + isolated unity fix 1bdb6df8a2fcb6f8baca3ae0f15fcf42989caabf.
+Final fixture validation Source tree: f453da915a5b61771a53edbb25d4e9cca72a716f.
+
+PR #4 fixtures and full-scale traversal
+Result: 3 clean passes, 1 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={AdaptiveSeams} Path={StarProject.Prototype.TerrainGroups.AdaptiveSeams}
+Indexed globe: 1057935 edges, 2126 face seams, 122277 LOD seams, 653 simultaneous face/LOD edges, 0 incidence/winding failures
+Cinder face 0 LOD 0 -> face 0 LOD 1: maximum Chaos-to-facet distance 0.00020 cm
+Cinder face 0 LOD 1 -> face 2 LOD 2: maximum Chaos-to-facet distance 0.00005 cm
+Triangles on Cinder: coarse 110592, adaptive 705290, uniform 384 control 1769472
+Cinder site 0 +Y face half-relief contour, 331 of 360 matched bearings: coarse RMS 33.2252 cm, max 113.3722 cm at 247 degrees from Across toward Along; refined RMS 0.6990 cm, max 2.1563 cm
+Seed 1403, Cinder coarse/refined: 55298 shared directions, 24 distinct region IDs, 0 ID/family changes
+Display: Test Completed. Result={Success} Name={FullScaleTraversal} Path={StarProject.Prototype.TerrainGroups.FullScaleTraversal}
+Far detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0074 cm
+Near detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0033 cm
+Flown high-to-low approach: 11.72 km, far->near; largest LOD displacement at 6 probes 0.485 m
+Mesa crown: skid (-145, -86) cm, signed radial gap to visible facet +0.203 cm, facet/collision error 0.0033 cm
+Mesa crown: skid (-145, 86) cm, signed radial gap to visible facet +0.215 cm, facet/collision error 0.0045 cm
+Mesa crown: skid (165, -86) cm, signed radial gap to visible facet -0.250 cm, facet/collision error 0.0024 cm
+Mesa crown: skid (165, 86) cm, signed radial gap to visible facet -0.226 cm, facet/collision error 0.0018 cm
+Mesa crown: descended from 70.30 m clearance, 4 feet, maximum foot/facet gap 0.250 cm, facet/collision error 0.004 cm
+Outer apron: skid (-145, -86) cm, signed radial gap to visible facet +0.393 cm, facet/collision error 0.0037 cm
+Outer apron: skid (-145, 86) cm, signed radial gap to visible facet +0.417 cm, facet/collision error 0.0007 cm
+Outer apron: skid (165, -86) cm, signed radial gap to visible facet -0.471 cm, facet/collision error 0.0018 cm
+Outer apron: skid (165, 86) cm, signed radial gap to visible facet -0.453 cm, facet/collision error 0.0002 cm
+Outer apron: descended from 70.35 m clearance, 4 feet, maximum foot/facet gap 0.471 cm, facet/collision error 0.004 cm
+Walked 740.45 m across apron, relief 0.000 -> 69.413 m (16.0% of crown), east 30009.42 -> 29268.97 m, max eye error 0.0000 cm, 35 visible probes, max facet/collision error 0.0008 cm
+Display: Test Completed. Result={Success} Name={LandingContact} Path={StarProject.Prototype.TerrainGroups.LandingContact}
+Warning: LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204 [log]
+Display: Test Completed. Result={Success} Name={Sampling} Path={StarProject.Prototype.TerrainGroups.Sampling}
+
+PR #6 art compatibility (local validation e276148b26ccce762226655fb4dca770e8b8f184)
+Result: 2 clean passes, 2 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={AdaptiveSeams} Path={StarProject.Prototype.TerrainGroups.AdaptiveSeams}
+Indexed globe: 866118 edges, 1937 face seams, 81611 LOD seams, 475 simultaneous face/LOD edges, 0 incidence/winding failures
+Cinder face 0 LOD 0 -> face 0 LOD 2: maximum Chaos-to-facet distance 0.00012 cm
+Cinder face 0 LOD 1 -> face 2 LOD 2: maximum Chaos-to-facet distance 0.00005 cm
+Triangles on Cinder: coarse 110592, adaptive 577412, uniform 384 control 1769472
+Cinder site 0 +Y face half-relief contour, 360 of 360 matched bearings: coarse RMS 38.0476 cm, max 112.3863 cm at 215 degrees from Across toward Along; refined RMS 10.5389 cm, max 31.5230 cm
+Seed 1403, Cinder coarse/refined: 55298 shared directions, 24 distinct region IDs, 0 ID/family changes
+Display: Test Completed. Result={Success} Name={FullScaleTraversal} Path={StarProject.Prototype.TerrainGroups.FullScaleTraversal}
+Far detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0146 cm
+Near detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0129 cm
+Flown high-to-low approach: 11.72 km, far->near; largest LOD displacement at 6 probes 0.083 m
+Warning: LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204 [log]
+Mesa crown: skid (-145, -86) cm, signed radial gap to visible facet +0.203 cm, facet/collision error 0.0033 cm
+Mesa crown: skid (-145, 86) cm, signed radial gap to visible facet +0.215 cm, facet/collision error 0.0045 cm
+Mesa crown: skid (165, -86) cm, signed radial gap to visible facet -0.250 cm, facet/collision error 0.0024 cm
+Mesa crown: skid (165, 86) cm, signed radial gap to visible facet -0.226 cm, facet/collision error 0.0018 cm
+Mesa crown: descended from 70.30 m clearance, 4 feet, maximum foot/facet gap 0.250 cm, facet/collision error 0.004 cm
+Outer apron: skid (-145, -86) cm, signed radial gap to visible facet +0.453 cm, facet/collision error 0.0014 cm
+Outer apron: skid (-145, 86) cm, signed radial gap to visible facet +0.465 cm, facet/collision error 0.0061 cm
+Outer apron: skid (165, -86) cm, signed radial gap to visible facet -0.536 cm, facet/collision error 0.0028 cm
+Outer apron: skid (165, 86) cm, signed radial gap to visible facet -0.513 cm, facet/collision error 0.0016 cm
+Outer apron: descended from 70.35 m clearance, 4 feet, maximum foot/facet gap 0.536 cm, facet/collision error 0.006 cm
+Walked 1402.10 m across apron, relief 0.000 -> 69.337 m (16.0% of crown), east 30009.42 -> 28607.32 m, max eye error 0.0007 cm, 64 visible probes, max facet/collision error 0.0127 cm
+Display: Test Completed. Result={Success} Name={LandingContact} Path={StarProject.Prototype.TerrainGroups.LandingContact}
+Warning: LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204 [log]
+Display: Test Completed. Result={Success} Name={Sampling} Path={StarProject.Prototype.TerrainGroups.Sampling}
+
+Pilot and ship views (staged camera checks on the PR #4 fixtures)
+Result: 1 clean passes, 0 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={PilotViews} Path={TerrainLab.Meridian.PilotViews}
+V2-Approach-HUD mid-scarp E 27400.00 N 13804.75 m, eye E 27400.00 N 13304.75 m. Facet normal dot star direction 0.659
+V2-Approach-HUD actual camera X=149989442.189 Y=2739807.144 Z=1330381.251 rotation P=89.407223 Y=-178.953513 R=0.000000; altitude 217.041 m AGL 189.364 m; ship distance 0.000 m; FLIGHT
+V6-Shade mid-scarp E 26180.67 N 16775.67 m, eye E 25855.69 N 17155.66 m. Facet normal dot star direction -0.085
+V6-Shade actual camera X=149988056.363 Y=2585363.097 Z=1715428.911 rotation P=-49.464144 Y=90.270642 R=-89.029376; altitude 217.041 m AGL 177.318 m; ship distance 0.000 m; FLIGHT
+V4 crown touchdown by Ctrl from 30 m. Clearance 2.200 m vertical speed -0.024 m/s
+V4-MesaTop-HUD actual camera X=150007791.502 Y=2823850.803 Z=1535079.781 rotation P=10.012690 Y=98.356023 R=-88.146490; altitude 435.810 m AGL 1.750 m; ship distance 13.099 m; SURFACE
+V3-CliffFoot actual camera X=149969634.497 Y=2926282.745 Z=1534689.260 rotation P=0.370007 Y=-50.871093 R=89.545189; altitude 71.502 m AGL 1.750 m; ship distance 1080.895 m; SURFACE
+V5-Boundary actual camera X=149961424.926 Y=2999665.531 Z=1534605.248 rotation P=0.143133 Y=-75.870277 R=89.431433; altitude 1.756 m AGL 1.750 m; ship distance 1805.656 m; SURFACE
+
+Isolated fixed-view A/B (terrain implementation 7dbc4b0f76137927755c32a1bb53d46668527e71 plus 1bdb6df)
+Result: 1 clean passes, 0 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={FixedViews} Path={TerrainLab.Meridian.FixedViews}
+Rendered game viewport 1280 x 720, horizontal FOV 65 degrees, 48 warmup and 96 measured frames per block
+V1-Base-0: 96 frames, median 26.721 ms, p95 29.334 ms, median 79 draws. Eye X=150273375.336 Y=2744993.656 Z=381168.313, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V1-Group-0: 96 frames, median 25.941 ms, p95 28.558 ms, median 82 draws. Eye X=150273375.336 Y=2744993.656 Z=381168.313, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V1-Group-1: 96 frames, median 27.465 ms, p95 29.256 ms, median 82 draws. Eye X=150273375.336 Y=2744993.656 Z=381168.313, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V1-Base-1: 96 frames, median 26.865 ms, p95 28.912 ms, median 79 draws. Eye X=150273375.336 Y=2744993.656 Z=381168.313, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V2-Base-0: 96 frames, median 25.498 ms, p95 27.109 ms, median 69 draws. Eye X=149989442.189 Y=2739807.144 Z=1330381.251, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V2-Group-0: 96 frames, median 27.807 ms, p95 30.215 ms, median 63 draws. Eye X=149989442.189 Y=2739807.144 Z=1330381.251, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V2-Group-1: 96 frames, median 27.203 ms, p95 29.309 ms, median 63 draws. Eye X=149989442.189 Y=2739807.144 Z=1330381.251, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+V2-Base-1: 96 frames, median 26.852 ms, p95 29.142 ms, median 69 draws. Eye X=149989442.189 Y=2739807.144 Z=1330381.251, Aim X=149988925.047 Y=2739797.698 Z=1380372.972
+
+Standalone route regression (combined 9863017617ad7a33467f59d8257186822687121b)
+Result: 3 clean passes, 0 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={DispatchLegs} Path={StarProject.Route.DispatchLegs}
+Display: Test Completed. Result={Success} Name={ExchangeToQuarry} Path={StarProject.Route.ExchangeToQuarry}
+Display: Test Completed. Result={Success} Name={Wayfinding} Path={StarProject.Route.Wayfinding}
+
+Current main 2288ac5, final compatibility source tree 46467180a43ec81b0baab5944732effe68e330bd
+Result: 3 clean passes, 1 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={AdaptiveSeams} Path={StarProject.Prototype.TerrainGroups.AdaptiveSeams}
+Indexed globe: 1057935 edges, 2126 face seams, 122277 LOD seams, 653 simultaneous face/LOD edges, 0 incidence/winding failures
+Cinder face 0 LOD 0 -> face 0 LOD 1: maximum Chaos-to-facet distance 0.00020 cm
+Cinder face 0 LOD 1 -> face 2 LOD 2: maximum Chaos-to-facet distance 0.00005 cm
+Triangles on Cinder: coarse 110592, adaptive 705290, uniform 384 control 1769472
+Cinder site 0 +Y face half-relief contour, 331 of 360 matched bearings: coarse RMS 33.2252 cm, max 113.3722 cm at 247 degrees from Across toward Along; refined RMS 0.6990 cm, max 2.1563 cm
+Seed 1403, Cinder coarse/refined: 55298 shared directions, 24 distinct region IDs, 0 ID/family changes
+Display: Test Completed. Result={Success} Name={FullScaleTraversal} Path={StarProject.Prototype.TerrainGroups.FullScaleTraversal}
+Far detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0074 cm
+Near detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0033 cm
+Flown high-to-low approach: 11.72 km, far->near; largest LOD displacement at 6 probes 0.485 m
+Mesa crown: skid (-575, -119) cm, signed radial gap to visible facet +0.823 cm, facet/collision error 0.0058 cm
+Mesa crown: skid (285, -119) cm, signed radial gap to visible facet -0.423 cm, facet/collision error 0.0009 cm
+Mesa crown: skid (-576, 119) cm, signed radial gap to visible facet +0.846 cm, facet/collision error 0.0024 cm
+Mesa crown: skid (284, 119) cm, signed radial gap to visible facet -0.399 cm, facet/collision error 0.0024 cm
+Mesa crown: descended from 70.30 m clearance, 4 feet, maximum foot/facet gap 0.846 cm, facet/collision error 0.006 cm
+Outer apron: skid (-575, -119) cm, signed radial gap to visible facet +1.597 cm, facet/collision error 0.0038 cm
+Outer apron: skid (285, -119) cm, signed radial gap to visible facet -0.811 cm, facet/collision error 0.0010 cm
+Outer apron: skid (-575, 119) cm, signed radial gap to visible facet +1.633 cm, facet/collision error 0.0051 cm
+Outer apron: skid (285, 119) cm, signed radial gap to visible facet -0.787 cm, facet/collision error 0.0020 cm
+Outer apron: descended from 70.35 m clearance, 4 feet, maximum foot/facet gap 1.633 cm, facet/collision error 0.005 cm
+Warning: LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204 [log]
+Walked 737.46 m across apron, relief 0.000 -> 69.415 m (16.0% of crown), east 30006.42 -> 29268.96 m, max eye error 0.0000 cm, 34 visible probes, max facet/collision error 0.0008 cm
+Display: Test Completed. Result={Success} Name={LandingContact} Path={StarProject.Prototype.TerrainGroups.LandingContact}
+Display: Test Completed. Result={Success} Name={Sampling} Path={StarProject.Prototype.TerrainGroups.Sampling}
+
+Current-main cockpit and pilot stills (same source tree)
+Result: 1 clean passes, 0 passes with warnings, 0 failed, 0 not run.
+Display: Test Completed. Result={Success} Name={PilotViews} Path={TerrainLab.Meridian.PilotViews}
+V2-Approach-HUD mid-scarp E 27400.00 N 13804.75 m, eye E 27400.00 N 13304.75 m. Facet normal dot star direction 0.659
+V2-Approach-HUD actual camera X=149989442.191 Y=2739807.144 Z=1330381.251 rotation P=89.407427 Y=-178.953513 R=0.000000; altitude 216.471 m AGL 189.491 m; ship distance 5.350 m; FLIGHT
+V6-Shade mid-scarp E 26180.67 N 16775.67 m, eye E 25855.69 N 17155.66 m. Facet normal dot star direction -0.085
+V6-Shade actual camera X=149988056.365 Y=2585363.096 Z=1715428.911 rotation P=-49.464141 Y=90.270329 R=-89.029138; altitude 216.471 m AGL 177.356 m; ship distance 5.350 m; FLIGHT
+V4 crown touchdown by Ctrl from 30 m. Clearance 2.200 m vertical speed -0.021 m/s
+V4-MesaTop-HUD actual camera X=150007784.239 Y=2824439.545 Z=1534759.750 rotation P=10.396328 Y=98.429397 R=-88.085648; altitude 435.804 m AGL 1.750 m; ship distance 13.106 m; SURFACE
+V3-CliffFoot actual camera X=149969634.497 Y=2926282.745 Z=1534689.260 rotation P=0.370007 Y=-50.871093 R=89.545189; altitude 71.502 m AGL 1.750 m; ship distance 1075.650 m; SURFACE
+V5-Boundary actual camera X=149961424.926 Y=2999665.531 Z=1534605.248 rotation P=0.143133 Y=-75.870277 R=89.431433; altitude 1.756 m AGL 1.750 m; ship distance 1800.268 m; SURFACE
