@@ -5,6 +5,7 @@
 #include "../SurveySettlement.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Widgets/Input/SButton.h"
@@ -81,9 +82,6 @@ bool FDispatchRouteLegs::RunTest(const FString&)
 {
     using namespace QuarryRouteTest;
     using DispatchLegsTest::FWaitFor;
-    // Pre-existing: OpenTransitPanel asks Slate to focus its SScrollBox, which cannot take
-    // focus, and logs an error each time the lift panel opens. Not part of this route patch.
-    AddExpectedError(TEXT("Attempting to focus Non-Focusable widget SScrollBox"), EAutomationExpectedErrorFlags::Contains, 0);
     UWorld* World = GEngine->GameViewport ? GEngine->GameViewport->GetWorld() : nullptr;
     if (!TestNotNull(TEXT("Survey scene"), World)) return false;
     auto* PC = World->GetFirstPlayerController();
@@ -202,6 +200,9 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     QuarryRouteTest::After(.2f, [=, this]{
         QuarryRouteTest::Key(PC, EKeys::F, false);
         TestTrue(TEXT("Lift destinations open"), Pilot->NavigationPanel.IsValid());
+        const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+        TestTrue(TEXT("Lift panel gives keyboard focus to a destination button"),
+            Focused.IsValid() && Focused->GetType() == FName("SButton"));
         TestTrue(TEXT("Choose Civic station / lobby"),
             DispatchLegsTest::ClickPanelButton(Pilot->NavigationPanel, Port->StopTitle(Port->Stops()[Lobby])));
     });

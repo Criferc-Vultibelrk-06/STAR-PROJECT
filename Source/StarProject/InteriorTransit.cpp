@@ -18,17 +18,23 @@ void ASurveyPawn::OpenTransitPanel(int Origin)
     auto Form=SNew(SVerticalBox);
     Form->AddSlot().AutoHeight().Padding(4)[SNew(STextBlock).Text(FText::FromString(Port->StopTitle(Here)))];
     auto Dest=SNew(SScrollBox);
+    // The scroll box can't take keyboard focus, so focus the first destination (or Return).
+    TSharedPtr<SButton> First;
     for(int I=0;I<Port->Stops().Num();++I){
         const auto& There=Port->Stops()[I];
-        if(I!=Origin && Here.Network==There.Network)Dest->AddSlot()[SNew(SButton)
-            .Text(FText::FromString(Port->StopTitle(There))).OnClicked_Lambda([this,I]{CloseNavigation();StartInteriorTrip(I);return FReply::Handled();})];
+        if(I==Origin || Here.Network!=There.Network)continue;
+        TSharedRef<SButton> Button=SNew(SButton)
+            .Text(FText::FromString(Port->StopTitle(There))).OnClicked_Lambda([this,I]{CloseNavigation();StartInteriorTrip(I);return FReply::Handled();});
+        if(!First)First=Button;
+        Dest->AddSlot()[Button];
     }
     Form->AddSlot().FillHeight(1)[Dest];
-    Form->AddSlot().AutoHeight()[SNew(SButton).Text(FText::FromString(TEXT("Return"))).OnClicked_Lambda([this]{CloseNavigation();return FReply::Handled();})];
+    TSharedRef<SButton> Return=SNew(SButton).Text(FText::FromString(TEXT("Return"))).OnClicked_Lambda([this]{CloseNavigation();return FReply::Handled();});
+    Form->AddSlot().AutoHeight()[Return];
     NavigationPanel=SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(460).HeightOverride(400)
         [SNew(SBorder).Padding(14)[Form]]];
     V->AddViewportWidgetContent(NavigationPanel.ToSharedRef(),21);
-    FInputModeUIOnly Mode;Mode.SetWidgetToFocus(Dest);PC->SetInputMode(Mode);PC->bShowMouseCursor=true;
+    FInputModeUIOnly Mode;Mode.SetWidgetToFocus(First ? First : TSharedPtr<SWidget>(Return));PC->SetInputMode(Mode);PC->bShowMouseCursor=true;
 }
 bool ASurveyPawn::StartInteriorTrip(int Index)
 {
