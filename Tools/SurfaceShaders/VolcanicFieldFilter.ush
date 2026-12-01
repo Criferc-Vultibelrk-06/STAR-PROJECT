@@ -1,13 +1,12 @@
-// Meridian's full-scale field. Fade periodic fine detail over a number of physical tile widths.
-// The means are measured from the four linear 1024-square Meridian source images. The macro
-// samples below still vary the distant layer tint. No extra texture fetches are required.
-float viewDistanceM = length(WSSubtractDemote(GetWorldPosition(Parameters), GetWorldCameraOrigin(Parameters))) * .01;
-float3 fineFade = smoothstep(FieldDetail.x, max(FieldDetail.x + .001, FieldDetail.y), viewDistanceM / Tiles.xyz);
+// Preserve the macro tint at its original world position. Distant layers retain half their
+// fine gain/roughness and normal contrast, using a non-repeating spatial phase.
+uvZ = originalTopUV;
 float4 sideMean = float4(.750156, .499200, .499658, .563084);
 float4 topMean = float4(.721185, .500110, .500010, .675518);
-rock = lerp(rock, lerp(sideMean, topMean, bw.z * (1. - topOnly)), fineFade.x);
-talus = lerp(talus, float4(.538227, .498892, .495624, .677402), fineFade.y);
-cover = lerp(cover, float4(.763918, .499998, .500008, .859291), fineFade.z);
-rockN *= 1. - fineFade.x;
-talusN *= 1. - fineFade.y;
-coverN *= 1. - fineFade.z;
+float3 reduction = fineFade * float3(.52,.48,.62);
+rock = lerp(rock, lerp(sideMean, topMean, bw.z * (1. - topOnly)), reduction.x);
+talus = lerp(talus, float4(.538227, .498892, .495624, .677402), reduction.y);
+cover = lerp(cover, float4(.763918, .499998, .500008, .859291), reduction.z);
+rockN *= 1. - reduction.x;
+talusN *= 1. - reduction.y;
+coverN *= 1. - reduction.z;

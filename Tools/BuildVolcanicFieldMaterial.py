@@ -110,10 +110,12 @@ def bind_fixture_material(material, source_path, path, mixed):
     donor = ue.load_asset(authored)
     source_node = edit.get_material_property_input_node(donor,prop.MP_BASE_COLOR)
     source = source_node.get_editor_property("code")
-    anchor = "// Large-scale variation"
-    assert source.count(anchor)==1
-    detail_code = (Path(__file__).parent/"SurfaceShaders"/"VolcanicFieldFilter.ush").read_text(encoding="utf-8-sig")
-    code = source.replace(anchor,detail_code+"\n"+anchor)
+    shaders = Path(__file__).parent / "SurfaceShaders"
+    code = source
+    for anchor, snippet in [("// Rock: column sides", "VolcanicFieldProjection.ush"),
+                            ("// Large-scale variation", "VolcanicFieldFilter.ush")]:
+        assert code.count(anchor) == 1
+        code = code.replace(anchor, (shaders / snippet).read_text(encoding="utf-8-sig") + "\n" + anchor)
     inputs = list(surface.get_editor_property("inputs"))
     names = [str(pin.get_editor_property("input_name")) for pin in inputs]
     if "FieldDetail" not in names:

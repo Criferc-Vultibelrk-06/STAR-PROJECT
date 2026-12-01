@@ -1,0 +1,16 @@
+// Keep the authored 6/4/3 m projections at the player position. Across the distant surface,
+// vary horizontal phase smoothly in metres. The displacement gradient stays below one,
+// so neighbouring positions retain their spatial order and the cliff columns stay upright.
+float viewDistanceM = length(WSSubtractDemote(GetWorldPosition(Parameters), GetWorldCameraOrigin(Parameters))) * .01;
+float3 fineFade = smoothstep(FieldDetail.x, max(FieldDetail.x + .001, FieldDetail.y), viewDistanceM / Tiles.xyz);
+float2 originalTopUV = uvZ;
+if (fineFade.z > 0.)
+{
+    float2 bend = .68 * sin(float2(.34*t.x + .23*t.y, -.19*t.x + .43*t.y))
+                + .23 * sin(float2(.76*t.x - .16*t.y, .15*t.x + .71*t.y) + 2.)
+                + .11 * sin(.09*t.z + float2(.14*t.x, .11*t.y));
+    float2 warped = t.xy + bend * fineFade.z;
+    uvX.x = warped.y * sxn;
+    uvY.x = warped.x * syn;
+    uvZ = float2(warped.x, -warped.y);
+}
