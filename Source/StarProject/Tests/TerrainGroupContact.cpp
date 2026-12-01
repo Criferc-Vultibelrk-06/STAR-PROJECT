@@ -20,10 +20,10 @@ struct FLandingSite
 
 bool IsChunkEdge(int32 A, int32 B)
 {
-    constexpr int32 Cells = ATerrainGroupSphere::CellsPerFace, Stride = Cells + 1;
-    const int32 AX = A % Stride, AY = A / Stride;
-    return (AX == B % Stride && (AX == 0 || AX == Cells))
-        || (AY == B / Stride && (AY == 0 || AY == Cells));
+    constexpr int32 Cells = ATerrainGroupSphere::CellsPerFace, VerticesPerEdge = Cells + 1;
+    const int32 AX = A % VerticesPerEdge, AY = A / VerticesPerEdge;
+    return (AX == B % VerticesPerEdge && (AX == 0 || AX == Cells))
+        || (AY == B / VerticesPerEdge && (AY == 0 || AY == Cells));
 }
 
 // Search the actual section indices. The two probe triangles must share an entire

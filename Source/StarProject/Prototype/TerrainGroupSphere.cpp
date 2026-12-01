@@ -47,14 +47,14 @@ void ATerrainGroupSphere::OnConstruction(const FTransform& Transform)
 void ATerrainGroupSphere::RebuildSurface()
 {
     constexpr int32 Cells = CellsPerFace;
-    constexpr int32 Stride = Cells + 1;
+    constexpr int32 VerticesPerEdge = Cells + 1;
     const TerrainGroups::FPlanet& Planet = TerrainGroups::DemoPlanet(FMath::Clamp(PlanetIndex, 0, 1));
     TArray<int32> Indices;
     Indices.Reserve(Cells * Cells * 6);
     for (int32 Y = 0; Y < Cells; ++Y)
         for (int32 X = 0; X < Cells; ++X)
         {
-            const int32 A = Y * Stride + X, B = A + 1, C = A + Stride;
+            const int32 A = Y * VerticesPerEdge + X, B = A + 1, C = A + VerticesPerEdge;
             Indices.Append({A, C, B, B, C, C + 1});
         }
 
@@ -67,7 +67,7 @@ void ATerrainGroupSphere::RebuildSurface()
     {
         const FFaceAxes& Axes = CubeFaces[Face];
         TArray<int32>& Grid = FaceVertices[Face];
-        Grid.Reserve(Stride * Stride);
+        Grid.Reserve(VerticesPerEdge * VerticesPerEdge);
         for (int32 Y = 0; Y <= Cells; ++Y)
             for (int32 X = 0; X <= Cells; ++X)
             {
