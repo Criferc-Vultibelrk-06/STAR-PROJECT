@@ -152,7 +152,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVolcanicV2SurfaceCost,"TerrainLab.Meridian.V2S
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 bool FVolcanicV2SurfaceCost::RunTest(const FString&)
 {
-    auto* Viewport=GEngine->GameViewport;
+    UGameViewportClient* Viewport=GEngine->GameViewport;
     UWorld* World=Viewport ? Viewport->GetWorld() : nullptr;
     if (!World || !Viewport->Viewport || Viewport->Viewport->GetSizeXY()!=FIntPoint(1280,720) ||
         World->GetOutermost()->GetName()!=TEXT("/Engine/Maps/Entry") ||
