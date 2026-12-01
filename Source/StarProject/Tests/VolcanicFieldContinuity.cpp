@@ -95,8 +95,18 @@ bool FVolcanicFieldContinuity::RunTest(const FString&)
     }
     VerticalCm.Sort();
     const double Rms = FMath::Sqrt(SumSq/Probes.Num());
-    const int32 FarTriangles = Field->MeshForDetail(false)->GetProcMeshSection(0)->ProcIndexBuffer.Num()/3;
-    const int32 NearTriangles = Field->MeshForDetail(true)->GetProcMeshSection(0)->ProcIndexBuffer.Num()/3;
+    auto TriangleCount = [](UProceduralMeshComponent& Mesh)
+    {
+        int32 Total = 0;
+        for (int32 S = 0; S < Mesh.GetNumSections(); ++S)
+        {
+            const FProcMeshSection* Section = Mesh.GetProcMeshSection(S);
+            if (Section && Section->bEnableCollision) Total += Section->ProcIndexBuffer.Num()/3;
+        }
+        return Total;
+    };
+    const int32 FarTriangles = TriangleCount(*Field->MeshForDetail(false));
+    const int32 NearTriangles = TriangleCount(*Field->MeshForDetail(true));
     AddInfo(FString::Printf(TEXT("%d radial samples; far %d and near %d triangles; maximum LOD jump %.5f cm; authored-height RMS %.3f cm, max %.3f cm"),
         Probes.Num(),FarTriangles,NearTriangles,MaxJumpCm,Rms,MaxSurfaceErrorCm));
     AddInfo(FString::Printf(TEXT("Authored-height p95 %.3f cm, p99 %.3f cm; maximum face-normal distance to authored sample %.3f cm; maximum walking transect radial error %.3f cm"),

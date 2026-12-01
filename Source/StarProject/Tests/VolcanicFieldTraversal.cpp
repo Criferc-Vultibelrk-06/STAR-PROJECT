@@ -42,30 +42,33 @@ bool TraceField(AVolcanicFieldScene& Field, const FVector& Reference, double Rea
 bool MeasureFacet(AVolcanicFieldScene& Field, const FVector& Reference, double& Radius, double& ErrorCm)
 {
     UProceduralMeshComponent* Mesh = Field.SurfaceMesh();
-    const FProcMeshSection* Section = Mesh ? Mesh->GetProcMeshSection(0) : nullptr;
     FHitResult Hit;
     constexpr double Reach = 100000.;
-    if (!Section || !Mesh->IsVisible() || !Section->bSectionVisible || !Section->bEnableCollision
-        || !TraceField(Field, Reference, Reach, Hit)) return false;
+    if (!Mesh || !Mesh->IsVisible() || !TraceField(Field, Reference, Reach, Hit)) return false;
 
     const FTransform& Transform = Mesh->GetComponentTransform();
     const FVector Offset = Reference.GetSafeNormal() * Reach;
     const FVector From = Transform.InverseTransformPosition(Reference + Offset);
     const FVector To = Transform.InverseTransformPosition(Reference - Offset);
-    const auto& V = Section->ProcVertexBuffer;
-    const auto& I = Section->ProcIndexBuffer;
     double Nearest = TNumericLimits<double>::Max();
     FVector VisiblePoint = FVector::ZeroVector;
-    for (int32 T = 0; T < I.Num(); T += 3)
+    for (int32 S = 0; S < Mesh->GetNumSections(); ++S)
     {
-        FVector Point, Normal;
-        if (!FMath::SegmentTriangleIntersection(From, To, V[I[T]].Position, V[I[T+1]].Position,
-            V[I[T+2]].Position, Point, Normal)) continue;
-        const double DistSq = FVector::DistSquared(From, Point);
-        if (DistSq < Nearest)
+        const FProcMeshSection* Section = Mesh->GetProcMeshSection(S);
+        if (!Section || !Section->bSectionVisible || !Section->bEnableCollision) continue;
+        const auto& V = Section->ProcVertexBuffer;
+        const auto& I = Section->ProcIndexBuffer;
+        for (int32 T = 0; T < I.Num(); T += 3)
         {
-            Nearest = DistSq;
-            VisiblePoint = Transform.TransformPosition(Point);
+            FVector Point, Normal;
+            if (!FMath::SegmentTriangleIntersection(From, To, V[I[T]].Position, V[I[T+1]].Position,
+                V[I[T+2]].Position, Point, Normal)) continue;
+            const double DistSq = FVector::DistSquared(From, Point);
+            if (DistSq < Nearest)
+            {
+                Nearest = DistSq;
+                VisiblePoint = Transform.TransformPosition(Point);
+            }
         }
     }
     if (Nearest == TNumericLimits<double>::Max()) return false;

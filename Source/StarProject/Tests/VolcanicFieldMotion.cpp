@@ -51,6 +51,7 @@ public:
         if (Ticks == 0)
         {
             Camera->SetActorLocationAndRotation(M.Eye,FRotationMatrix::MakeFromXZ(M.Aim-M.Eye,M.Eye.GetSafeNormal()).Rotator());
+            Field->SelectDetail(M.Eye);
             // Both sides of the boundary are observed at one fixed camera without moving the viewer.
             // Field Tick usually updates detail itself; explicitly select here while holding the pair.
             if (M.Tag == TEXT("SwitchFar")) Field->UpdateFieldDetail(FField::SitePosition(27400.,15350.,18000.));
@@ -138,6 +139,9 @@ private:
             const FString Tag=(I%24==0)?FString::Printf(TEXT("Walk%03d"),I):FString();
             Motion.Add({Eye,Toward,Tag});
         }
+        // Southwest oblique separates the small butte from the larger mesa behind
+        // it on the canonical 10 km southern view. Distances here are tangent metres.
+        Motion.Add({AboveNative(17300.,8500.,2460.),AboveNative(25300.,14500.,155.),TEXT("GroupLayout")});
         Test.AddInfo(FString::Printf(TEXT("Moving field native viewport %dx%d, %d poses; matched switch %d; output %s"),
             VP->Viewport->GetSizeXY().X,VP->Viewport->GetSizeXY().Y,Motion.Num(),SwitchStep,*Dir));
         return true;

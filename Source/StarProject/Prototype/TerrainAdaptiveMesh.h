@@ -8,7 +8,8 @@ namespace TerrainAdaptiveMesh
 {
     // Even the finest leaf has a representable centre, used when stitching an edge.
     constexpr int32 MaxDepth = 2;
-    constexpr int32 FieldDepth = 6;
+    constexpr int32 FieldReliefDepth = 6;
+    constexpr int32 FieldDepth = FieldReliefDepth + 2;
     constexpr int32 CellSpan = 1 << (FieldDepth + 1);
 
     struct FPatch

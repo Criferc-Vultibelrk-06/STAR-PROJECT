@@ -227,7 +227,13 @@ namespace VolcanicField
             const FVector2D M = EN(Vertex.Sample.Position + Origin);
             const FVector East = Position(M + FVector2D(HalfStepM,0.)) - Position(M - FVector2D(HalfStepM,0.));
             const FVector North = Position(M + FVector2D(0.,HalfStepM)) - Position(M - FVector2D(0.,HalfStepM));
-            Vertex.Normal = FVector::CrossProduct(East,North).GetSafeNormal();
+            const FVector VolcanicNormal = FVector::CrossProduct(East,North).GetSafeNormal();
+            const FVector2D UV = (M-Domain.Low)/(Domain.High-Domain.Low);
+            const bool bLower = UV.X+UV.Y<=1.;
+            const double B = bLower ? UV.X : 1.-UV.Y, C = bLower ? UV.Y : 1.-UV.X;
+            const FVector NativeNormal = (Base[bLower ? 0 : 3].Normal * (1.-B-C)
+                + Base[1].Normal * B + Base[2].Normal * C).GetSafeNormal();
+            Vertex.Normal = FMath::Lerp(NativeNormal,VolcanicNormal,double(Vertex.Sample.Color.A)).GetSafeNormal();
         }
         AddCollar(Mesh, Last, Origin, Base);
         TerrainAdaptiveMesh::CreateSection(Mesh,0,Component,true);
@@ -239,13 +245,15 @@ AVolcanicFieldScene::AVolcanicFieldScene()
     NearField = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("VolcanicFieldNear"));
     FarField = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("VolcanicFieldFar"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-        TEXT("/Game/Prototype/VolcanicField/MI_VolcanicField_Meridian"));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Regolith(
-        TEXT("/Game/Prototype/VolcanicField/M_VolcanicFieldRegolith"));
+        TEXT("/Game/Survey/Volcanic/MI_VolcanicSurface_Meridian"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Apron(
+        TEXT("/Game/Prototype/VolcanicField/MI_VolcanicApron_Meridian"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> StockRegolith(TEXT("/Game/Survey/M_Regolith"));
     for (UProceduralMeshComponent* Component : {NearField.Get(),FarField.Get()})
     {
         Component->SetMaterial(0,Material.Object);
-        Component->SetMaterial(1,Regolith.Object);
+        Component->SetMaterial(1,StockRegolith.Object);
+        Component->SetMaterial(2,Apron.Object);
         Component->SetupAttachment(GetRootComponent());
         Component->bUseAsyncCooking = false;
         Component->bUseComplexAsSimpleCollision = true;

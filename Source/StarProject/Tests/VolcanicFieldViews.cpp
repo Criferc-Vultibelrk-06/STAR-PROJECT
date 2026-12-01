@@ -1,8 +1,10 @@
-#include "Misc/AutomationTest.h"
+﻿#include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/VolcanicFieldScene.h"
 #include "../SurveyWorld.h"
+#include "../SurveyTerrain.h"
+#include "ProceduralMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
@@ -50,6 +52,44 @@ TArray<FView> MakeViews()
     };
 }
 
+// Compare the same visible, undisplaced ground in the enabled and disabled V1 captures.
+bool SaveNativeProbes(AVolcanicFieldScene& Site, const FView& View, const FString& Folder)
+{
+    auto EastNorth = [](FVector P) { return FVector2D(P.Y,P.Z)*(SurveyTerrain::MeanRadius*.01/P.X); };
+    const FVector2D Lo = EastNorth(SurveyTerrain::Vertex(0,95,94));
+    const FVector2D Hi = EastNorth(SurveyTerrain::Vertex(0,96,95));
+    auto* PC = Site.GetWorld()->GetFirstPlayerController();
+    int32 Width = 0, Height = 0, Inside = 0, Controls = 0;
+    PC->GetViewportSize(Width,Height);
+    FString Csv = TEXT("Region,X,Y,EastM,NorthM\n");
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(VolcanicViewSamples),true);
+    for (int32 Y=-10; Y<50; ++Y)
+    {
+        for (int32 X=-10; X<50; ++X)
+        {
+            const FVector2D UV((X+.5)/40.,(Y+.5)/40.);
+            const bool InCell = UV.X>0. && UV.X<1. && UV.Y>0. && UV.Y<1.;
+            const FVector2D M = Lo+UV*(Hi-Lo);
+            if (Site.ReliefMeters(M.X,M.Y)>.00001) continue;
+            const FVector At = Site.SitePosition(M.X,M.Y,0.);
+            FVector2D Pixel;
+            if (!PC->ProjectWorldLocationToScreen(At,Pixel) || Pixel.X<4 || Pixel.Y<4
+                || Pixel.X>Width-5 || Pixel.Y>Height-5) continue;
+            FHitResult Hit;
+            if (!Site.GetWorld()->LineTraceSingleByChannel(Hit,View.Eye,At+(At-View.Eye).GetSafeNormal()*5000.,
+                ECC_GameTraceChannel1,Query) || FVector::Distance(Hit.ImpactPoint,At)>100.
+                || Hit.GetActor()!=&Site || (Hit.GetComponent()==Site.SurfaceMesh())!=InCell) continue;
+            Csv += FString::Printf(TEXT("%s,%d,%d,%.2f,%.2f\n"),InCell?TEXT("Cell"):TEXT("Surrounding"),
+                FMath::RoundToInt(Pixel.X),FMath::RoundToInt(Pixel.Y),M.X,M.Y);
+            if (InCell) ++Inside;
+            else ++Controls;
+        }
+    }
+    const bool bSaved = FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(Folder,TEXT("V1-NativeProbes.csv")));
+    UE_LOG(LogTemp,Display,TEXT("Projected visible native-ground probes: %d inside, %d outside"),Inside,Controls);
+    return bSaved && Inside>=20 && Controls>=20;
+}
+
 class FMeasure : public IAutomationLatentCommand
 {
 public:
@@ -93,6 +133,9 @@ public:
             bWritten = true;
             if (Pass == 0)
             {
+                if (bEnabled && FString(View.Name)==TEXT("V1"))
+                    Test.TestTrue(TEXT("Captured unobstructed native ground in and around the field cell"),
+                        SaveNativeProbes(*Site,View,Dir));
                 Image = FPaths::Combine(Dir, Tag + TEXT(".png"));
                 FScreenshotRequest::RequestScreenshot(Image, false, false);
                 Deadline = FPlatformTime::Seconds() + 15.;

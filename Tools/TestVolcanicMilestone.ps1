@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][ValidateSet('Fixture','Pilot','Fixed','Motion','Streaming')][string]$Check,
     [Parameter(Mandatory)][string]$Editor,
     [Parameter(Mandatory)][string]$Output
@@ -21,6 +21,11 @@ if ($Check -eq 'Pilot') { $map = '/Engine/Maps/Entry?game=/Script/StarProject.Vo
 $mode = @($map,'-game','-RenderOffscreen','-d3d11','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoVSync')
 if ($Check -eq 'Pilot') { $mode = $mode -replace 'ResX=1280','ResX=1920' -replace 'ResY=720','ResY=1080' }
 if ($Check -eq 'Fixture') { $mode = @('/Engine/Maps/Entry','-nullrhi') }
+# This gate polls the automation controller on the empty Entry map, before
+# the experiment starts. Each performance test applies its own warmup.
+if ($Check -in 'Motion','Fixed','Streaming') {
+    $mode += '-ini:Engine:[/Script/Engine.AutomationTestSettings]:DefaultInteractiveFramerate=5.0'
+}
 $filter = $filters[$Check]
 $log = Join-Path $dest 'Native.log'
 $argsForUE = @($project) + $mode + @('-unattended','-nosound','-nosplash','-NoLiveCoding',
@@ -40,6 +45,14 @@ $result = $LASTEXITCODE
 if (!(Test-Path "$dest/Report/index.json")) { throw "Missing automation report, editor exit $result. See $log" }
 $report = Get-Content -Raw "$dest/Report/index.json" | ConvertFrom-Json
 $report.tests | Select-Object fullTestPath,state,warnings,errors
+$required = @($filter)
+if ($Check -eq 'Fixture') {
+    $required = @('Sampling','LandingContact','AdaptiveSeams','FieldContinuity','FieldMaterials','FullScaleTraversal','RockContact') |
+        ForEach-Object { "$filter.$_" }
+}
+foreach ($test in $required) {
+    if ($test -notin $report.tests.fullTestPath) { throw "Missing requested test $test" }
+}
 if ($result -ne 0 -or $report.failed -or $report.notRun -or $report.inProcess -or
     $report.tests.Count -lt 1 -or ($report.succeeded + $report.succeededWithWarnings) -ne $report.tests.Count) {
     throw "Incomplete automation run. See $log"

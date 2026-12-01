@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/VolcanicFieldScene.h"
+#include "VolcanicFieldMaterialHit.h"
 #if __has_include("../SurveyVessel.h")
 #include "../SurveyVessel.h"
 #endif
@@ -41,6 +42,39 @@ FVector2D CliffMidpoint(FVector2D Direction)
     }
     return Crown + Direction * ((Low + High) * .5);
 }
+
+struct FApronView
+{
+    FVector2D Center{}, Out{}, Toe{}, Plain{}, HalfFade{}, InnerFade{};
+};
+
+bool FindNativeStation(AVolcanicFieldScene& Field, FApronView& Result)
+{
+    // Use a real zero-relief location within the specified distance of the talus toe.
+    // The small detached remnant has a shorter apron than the main mesa.
+    const FVector2D Centers[] = {Crown,{27750.,12900.}};
+    for (const FVector2D& Center : Centers)
+    {
+        const double Height = Field.ReliefMeters(Center.X,Center.Y);
+        for (int32 I=0; I<24; ++I)
+        {
+            const double Angle = -UE_DOUBLE_PI/4. + I * UE_DOUBLE_TWO_PI/24.;
+            const FVector2D Out(FMath::Cos(Angle),FMath::Sin(Angle));
+            const auto Crossing = [&](double Fraction){ return Field.ProfileCrossing(Center,Out,Fraction); };
+            // 36% buried relief, with one quarter remaining at the toe of Meridian's talus.
+            const double Toe = Crossing(.09), Zero = Crossing(.000001 / Height);
+            const double Range = FMath::Max(300.,Zero-Toe+80.);
+            if (Range > 800.) continue;
+            const FVector2D Eye = Center + Out*(Toe+Range);
+            if (Field.ReliefMeters(Eye.X,Eye.Y) > .000001) continue;
+            const FVector2D Half = Center + Out*Crossing(2./Height);
+            const FVector2D Inner = Center + Out*Crossing(3.1/Height);
+            Result = {Center,Out,Center+Out*Toe,Eye,Half,Inner};
+            return true;
+        }
+    }
+    return false;
+}
 }
 
 // The opt-in scene owns its pilot, ship, HUD and light. Only position and look
@@ -60,7 +94,7 @@ public:
         LastFrame = GFrameCounter;
         if (Phase == EPhase::Prepare)
         {
-            if (++View >= 5) return true;
+            if (++View >= 6) return true;
             if (View == 0 || View == 1)
             {
                 const FVector2D Out = View == 0 ? South : Northwest;
@@ -89,22 +123,41 @@ public:
             }
             else
             {
-                const FVector2D Foot = Crown + FVector2D(Field.ProfileCrossing(Crown,{1.,0.},.24),0.);
-                // Frame actual basalt joints and talus from the base of the cliff. The
-                // boundary view stands 720 m outward, within the fixed-view brief.
-                const FVector2D Eye = Foot + FVector2D(View == 3 ? 9. : 720.,0.);
+                FVector2D Foot = Crown + FVector2D(Field.ProfileCrossing(Crown,{1.,0.},.24),0.);
+                FVector2D Eye = Foot + FVector2D(9.,0.);
+                FVector Aim = Site(Foot + FVector2D(-7.,18.),5.);
+                if (View >= 4)
+                {
+                    if (View == 4 && !FindNativeStation(Field,ApronView))
+                        return Fail(TEXT("No native plain station at 300-800 m from a volcanic talus toe"));
+                    Foot = ApronView.Toe;
+                    Eye = View == 4 ? ApronView.Plain : ApronView.InnerFade;
+                    // The first view looks back at the outcrop from native ground. The second
+                    // looks outward across the half-covered apron, with real ground on both sides.
+                    const FVector2D Across(-ApronView.Out.Y,ApronView.Out.X);
+                    Aim = View == 4 ? Site(ApronView.Center + ApronView.Out*
+                        Field.ProfileCrossing(ApronView.Center,ApronView.Out,.5)) : Site(ApronView.HalfFade + Across*14.);
+                }
                 // Use the collision face for 1.75 m eye height on the talus or plain.
                 const FVector Reference = Site(Eye);
                 FHitResult Hit;
                 const FVector Above = Reference.GetSafeNormal() * 10000.;
+                FCollisionQueryParams FloorQuery(SCENE_QUERY_STAT(VolcanicPilotFloor),true);
+                FloorQuery.bReturnFaceIndex = true;
                 if (!Field.GetWorld()->LineTraceSingleByChannel(Hit,Reference+Above,Reference-Above,ECC_GameTraceChannel1,
-                    FCollisionQueryParams(SCENE_QUERY_STAT(VolcanicPilotFloor),true)) || Hit.GetComponent() != Field.SurfaceMesh())
+                    FloorQuery) || Hit.GetComponent() != Field.SurfaceMesh())
                     return Fail(TEXT("Fixed walking pose missed the active field mesh"));
-                const FVector2D Mid = CliffMidpoint(FVector2D(1.,0.));
-                // Look obliquely along the foot to see the rubble in front of
-                // the jointed wall. The boundary view looks directly across the apron.
-                const FVector Aim = View == 3 ? Site(Foot + FVector2D(-7.,18.),5.) : Site(Mid);
-                Test.AddInfo(FString::Printf(TEXT("%s eye east %.2f north %.2f, distance from scarp foot %.2f m, local relief %.3f m"),
+                if (View >= 4)
+                {
+                    double Coverage, Slope;
+                    if (!VolcanicFieldMaterialHit::Read(*Field.SurfaceMesh(),Hit,Coverage,Slope))
+                        return Fail(TEXT("Native/apron shot did not hit an identified visible facet"));
+                    Test.AddInfo(FString::Printf(TEXT("%s camera facet volcanic material coverage %.6f; outcrop center E %.1f N %.1f"),
+                        Name(),Coverage,ApronView.Center.X,ApronView.Center.Y));
+                    if ((View==4 && Coverage > .001) || (View==5 && (Coverage <= .5 || Coverage >= 1.)))
+                        return Fail(TEXT("Camera facet misses its native or blended material coverage"));
+                }
+                Test.AddInfo(FString::Printf(TEXT("%s eye east %.2f north %.2f, distance from foot %.2f m, local relief %.6f m"),
                     Name(),Eye.X,Eye.Y,FVector2D::Distance(Eye,Foot), Field.ReliefMeters(Eye.X,Eye.Y)));
                 Pose(Hit.ImpactPoint + Reference.GetSafeNormal()*175., Aim);
                 StartExposure();
@@ -201,6 +254,7 @@ private:
     FVector Parked{};
     FVector RequestedEye{}, RequestedLook{};
     FVector2D LandingSite{};
+    VolcanicPilotViews::FApronView ApronView;
     uint64 LastFrame = MAX_uint64;
     int32 View = -1, Frames = 0;
     double Deadline = 0.;
@@ -208,7 +262,7 @@ private:
     const TCHAR* Name() const
     {
         constexpr const TCHAR* PilotViewNames[] = {TEXT("V2-Approach-HUD"),TEXT("V6-Shade"),TEXT("V4-MesaTop-HUD"),
-            TEXT("V3-CliffFoot"),TEXT("V5-Boundary")};
+            TEXT("V3-CliffFoot"),TEXT("V5-Boundary"),TEXT("V5-ApronFade")};
         return PilotViewNames[View];
     }
     void Key(FKey K, bool Down)

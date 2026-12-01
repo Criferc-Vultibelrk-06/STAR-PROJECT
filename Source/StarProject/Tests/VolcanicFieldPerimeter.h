@@ -51,7 +51,12 @@ inline bool VerifyVolcanicFieldPerimeter(FAutomationTestBase& Test, AVolcanicFie
             for (UProceduralMeshComponent* Tile : Field.GetTiles())
                 CountEdges(Tile,Tile->IsMeshSectionVisible(0) ? 0 : 1,Native);
             auto* Mesh = Field.MeshForDetail(bNear);
-            CountEdges(Mesh,0,Patch);
+            for (int32 S=0; S<Mesh->GetNumSections(); ++S)
+            {
+                const FProcMeshSection* Section=Mesh->GetProcMeshSection(S);
+                if (Section && Section->bEnableCollision && Section->bSectionVisible)
+                    CountEdges(Mesh,S,Patch);
+            }
             bPass &= Test.TestTrue(TEXT("Selected field LOD has the requested visibility and physical participation"),
                 Field.IsNearDetail() == bNear && Mesh->IsVisible() == bEnabled &&
                 (Mesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision) == bEnabled);

@@ -80,8 +80,22 @@ private:
             At(A).HeightCm > .001 || At(B).HeightCm > .001 || At(C).HeightCm > .001 ||
             At(D).HeightCm > .001 || At((B+C)/2).HeightCm > .001);
         const double Limit = !bField && Leaf.Depth == MaxDepth ? ScarpErrorCm : ErrorCm;
-        if (Leaf.Depth < Levels && (bSplitBase || MidError(A,B) > Limit || MidError(B,D) > Limit
-            || MidError(D,C) > Limit || MidError(C,A) > Limit || MidError(B,C) > Limit))
+        // The sharp cliff-to-talus turn changes the rock exposure and slope over
+        // only a few metres. Resolve its contour even when the height is already
+        // within budget: grazing light magnifies small errors in interpolated normals.
+        bool bSplitRockTransition = false;
+        if (bField && Leaf.Depth >= FieldReliefDepth-2 && Leaf.Depth < Levels)
+        {
+            const float RA = At(A).Color.R, RB = At(B).Color.R, RC = At(C).Color.R, RD = At(D).Color.R;
+            const float MinRock = FMath::Min(FMath::Min(RA,RB),FMath::Min(RC,RD));
+            const float MaxRock = FMath::Max(FMath::Max(RA,RB),FMath::Max(RC,RD));
+            // Meridian's talus carries 0.50 rock; the cliff-and-bench band starts
+            // at 0.75. Keep the finer cells exclusively at that narrow transition.
+            bSplitRockTransition = MinRock >= .48f && MinRock < .75f && MaxRock > .52f && MaxRock-MinRock > .012f;
+        }
+        const bool bCanRefineRelief = Leaf.Depth < Levels && (!bField || Leaf.Depth < FieldReliefDepth);
+        if (bSplitRockTransition || (bCanRefineRelief && (bSplitBase || MidError(A,B) > Limit || MidError(B,D) > Limit
+            || MidError(D,C) > Limit || MidError(C,A) > Limit || MidError(B,C) > Limit)))
         {
             const uint8 Depth = Leaf.Depth + 1;
             Divide(Patch, {A, Leaf.Cell, Depth}, Out);
@@ -180,12 +194,72 @@ FMesh BuildField(const FPatch& Patch, TFunctionRef<FSample(FIntVector)> Sample, 
 
 void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& Component, bool bNativeAlbedoUVs)
 {
+    const TArray<int32>& Source = Mesh.Sections[Section].Indices;
+    if (bNativeAlbedoUVs)
+    {
+        // A triangle has exactly one opaque material and one matching collision face.
+        // Only the transition pays for both source surfaces in the single blended shader.
+        FProcMeshSection Sections[3];
+        TMap<int32,int32> LocalIndices[3];
+        Sections[0].bEnableCollision = true;
+        Sections[1].bEnableCollision = true;
+        Sections[2].bEnableCollision = true;
+        auto Submit = [&](int32 Slot, const int32* Triangle)
+        {
+            FProcMeshSection& S = Sections[Slot];
+            for (int32 J=0; J<3; ++J)
+            {
+                const int32 Index = Triangle[J];
+                if (const int32* Local = LocalIndices[Slot].Find(Index))
+                {
+                    S.ProcIndexBuffer.Add(*Local);
+                    continue;
+                }
+                const auto& SourceVertex = Mesh.Vertices[Index];
+                const auto& Sample = SourceVertex.Sample;
+                FProcMeshVertex V;
+                V.Position = Sample.Position;
+                V.Normal = SourceVertex.Normal;
+                if (Slot == 1)
+                {
+                    // Supply the original stock vertex format and material on the native
+                    // plain. No opacity mask or custom UVs participate in this pass.
+                    V.Color = Sample.NativeAlbedo.ToFColor(false);
+                }
+                else
+                {
+                    V.Color = Sample.Color.ToFColor(false);
+                    V.UV0 = FVector2D(Sample.NativeAlbedo.R,Sample.NativeAlbedo.G);
+                    V.UV1 = FVector2D(Sample.NativeAlbedo.B,0.);
+                }
+                S.SectionLocalBox += V.Position;
+                const int32 Local = S.ProcVertexBuffer.Add(V);
+                LocalIndices[Slot].Add(Index,Local);
+                S.ProcIndexBuffer.Add(Local);
+            }
+        };
+        for (int32 I=0; I<Source.Num(); I+=3)
+        {
+            const int32* Tri = &Source[I];
+            const uint8 A = Mesh.Vertices[Tri[0]].Sample.Color.ToFColor(false).A;
+            const uint8 B = Mesh.Vertices[Tri[1]].Sample.Color.ToFColor(false).A;
+            const uint8 C = Mesh.Vertices[Tri[2]].Sample.Color.ToFColor(false).A;
+            if (FMath::Max3(A,B,C) == 0)
+            {
+                Submit(1,Tri);
+                continue;
+            }
+            Submit(FMath::Min3(A,B,C)==255 ? 0 : 2,Tri);
+        }
+        for (int32 Slot=0; Slot<3; ++Slot)
+            Component.SetProcMeshSection(Slot,Sections[Slot]);
+        return;
+    }
+
     TMap<int32, int32> ToLocal;
     TArray<FVector> Positions, Normals;
     TArray<FLinearColor> Colors;
-    TArray<FVector2D> NativeRG, NativeB;
     TArray<int32> Indices;
-    const TArray<int32>& Source = Mesh.Sections[Section].Indices;
     Indices.Reserve(Source.Num());
     for (int32 Index : Source)
     {
@@ -197,49 +271,10 @@ void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& C
             const int32 NewIndex = Positions.Add(Vertex.Sample.Position);
             Normals.Add(Vertex.Normal);
             Colors.Add(Vertex.Sample.Color);
-            if (bNativeAlbedoUVs)
-            {
-                const auto& Albedo = Vertex.Sample.NativeAlbedo;
-                NativeRG.Emplace(Albedo.R, Albedo.G);
-                NativeB.Emplace(Albedo.B, 0.);
-            }
             ToLocal.Add(Index, NewIndex);
             Indices.Add(NewIndex);
         }
     }
-    // The procedural mesh cooks Chaos collision from these same submitted triangles.
-    Component.CreateMeshSection_LinearColor(0, Positions, Indices, Normals, NativeRG, NativeB, {}, {}, Colors, {}, true);
-    if (bNativeAlbedoUVs)
-    {
-        // A second render-only pass supplies the native regolith where volcanic coverage
-        // fades out. Both masks use the same pixel threshold and vertex alpha. Copy only
-        // the participating triangles; the complete collision surface stays in section 0.
-        FProcMeshSection Native;
-        const FProcMeshSection& Field = *Component.GetProcMeshSection(0);
-        TMap<uint32,uint32> ToNative;
-        for (int32 I = 0; I < Field.ProcIndexBuffer.Num(); I += 3)
-        {
-            const uint32* Tri = Field.ProcIndexBuffer.GetData()+I;
-            if (Field.ProcVertexBuffer[Tri[0]].Color.A == 255 &&
-                Field.ProcVertexBuffer[Tri[1]].Color.A == 255 &&
-                Field.ProcVertexBuffer[Tri[2]].Color.A == 255) continue;
-            for (int32 J = 0; J < 3; ++J)
-            {
-                const uint32 Index = Tri[J];
-                if (const uint32* Found = ToNative.Find(Index))
-                    Native.ProcIndexBuffer.Add(*Found);
-                else
-                {
-                    const FProcMeshVertex& V = Field.ProcVertexBuffer[Index];
-                    const uint32 Local = Native.ProcVertexBuffer.Add(V);
-                    Native.SectionLocalBox += V.Position;
-                    Native.ProcIndexBuffer.Add(Local);
-                    ToNative.Add(Index, Local);
-                }
-            }
-        }
-        Native.bEnableCollision = false;
-        Component.SetProcMeshSection(1,Native);
-    }
+    Component.CreateMeshSection_LinearColor(0, Positions, Indices, Normals, {}, Colors, {}, true);
 }
 }
