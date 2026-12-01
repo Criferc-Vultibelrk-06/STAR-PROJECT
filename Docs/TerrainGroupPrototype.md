@@ -49,6 +49,7 @@ The measurements below come from the two original PR #4 tests on UE 5.8.4. The [
 To capture the comparison in a disposable editor scene, launch the editor from this worktree:
 
 ```powershell
+$EngineRoot = 'C:\Program Files\Epic Games\UE_5.8'  # Set this to your UE 5.8.4 installation.
 & "$EngineRoot/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/StarProject.uproject" /Engine/Maps/Entry -RenderOffscreen -Unattended -NoSound '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities' "-ExecutePythonScript=$PWD/Tools/CaptureTerrainGroups.py"
 ```
 

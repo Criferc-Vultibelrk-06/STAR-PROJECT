@@ -62,7 +62,7 @@ The fixture retains the PR #4 shapes and material weights. It has no new columna
 
 ## Measured traversal
 
-The Win64 Development Editor terrain suite ran on source `0aa35c1eb3cfa373ad4871c5d25edd90887c8ef5` with the isolated unity fix `1bdb6df8a2fcb6f8baca3ae0f15fcf42989caabf`. The verified test tree was `a7722610923736aa7e355852da9bd7a155e4904d`. All four terrain tests passed on UE 5.8.4 CL 58902052. FullScaleTraversal and LandingContact each recorded one editor HTTP connectivity timeout. The four tests recorded zero assertion failures or skips.
+The final implementation is `fd40d092d02f032c69170d858950254a9412e750`. With the isolated unity fix `1bdb6df8a2fcb6f8baca3ae0f15fcf42989caabf`, its Source tree is `f453da915a5b61771a53edbb25d4e9cca72a716f`. All four terrain tests and the separate five-view pilot run passed on UE 5.8.4 CL 58902052. LandingContact recorded one editor HTTP connectivity timeout. There were zero failed or skipped tests.
 
 | Check | Result |
 | --- | --- |
@@ -111,9 +111,12 @@ Same Win64 Development Editor in standalone game mode, Intel Core Ultra 5 125H, 
 
 This comparison used terrain implementation `7dbc4b0f76137927755c32a1bb53d46668527e71` with unity fix `1bdb6df`. V1 changed by +0.006 ms (+0.02%) and three draws. V2 changed by +1.382 ms (+5.29%) and six fewer draws. The V2 group fills much more of the frame. These whole-frame counts include any change in visible scene content. Run-to-run times varied, and these measurements cover one adapter and one group. [All 768 measured frames](Images/TerrainSampling/MeridianFrames.csv)
 
+A repeat on terrain source `0aa35c1` passed and reproduced all four median draw counts and ranges. The time blocks overlapped an independent GPU capture, so only the isolated run above is used for frame times. At both enabled-group views, the 99th-percentile maximum pixel-channel difference between runs was 2/255.
+
 Run from the project root with a built Development Editor. The opt-in benchmark writes four PNGs and eight CSV files to a new directory under `Saved/VolcanicFieldViews`. Each run records its output directory in the automation log.
 
 ```powershell
+$EngineRoot = 'C:\Program Files\Epic Games\UE_5.8'  # Set this to your UE 5.8.4 installation.
 & "$EngineRoot/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/StarProject.uproject" `
   '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase' -game -RenderOffscreen -d3d11 `
   -windowed -ResX=1280 -ResY=720 -ForceRes -NoVSync -Unattended -NoSound `
@@ -122,18 +125,42 @@ Run from the project root with a built Development Editor. The opt-in benchmark 
 
 ## Views from the pilot
 
-The opt-in `TerrainLab.Meridian.PilotViews` test uses the actual field pilot, ship and survey HUD in the isolated field game mode. Each still is 1920 × 1080. The camera positions are staged to reproduce the views. V4 uses the normal descent, disembark and walking controls after staging the starting altitude. The game measured touchdown before the pilot pressed E and walked 13.05 m from the parked ship.
+The opt-in `TerrainLab.Meridian.PilotViews` test uses the actual field pilot, ship and survey HUD in the isolated field game mode. Each still is 1920 × 1080. The camera positions are staged to reproduce the views. V4 uses the normal descent, disembark and walking controls after staging the starting altitude. The game measured touchdown before the pilot pressed E and walked until the parked ship was 13.05 m away.
 
 | View | What the frame shows |
 | --- | --- |
-| [V2 southern approach, HUD](Images/TerrainSampling/V2-Approach-HUD.png) | At 500 m from the scarp the pilot is at 217.04 m datum altitude and 189.36 m AGL. The mesa face fills most of the frame. The original profile's benches do not read as separate dark bands. |
+| [V2 southern approach, HUD](Images/TerrainSampling/V2-Approach-HUD.png) | At 500 m from the scarp the eye is 217.04 m above the native terrain reference. The HUD datum is +0.20 km (203.63 m) and clearance is 189.36 m AGL. The mesa face fills most of the frame. The original profile's benches do not read as separate dark bands. |
 | [V3 cliff foot](Images/TerrainSampling/V3-CliffFoot.png) | The pilot is 1.75 m above the ground and looks upslope. The current surface lacks columns and cliff-foot rock dressing. |
 | [V4 mesa crown, HUD](Images/TerrainSampling/V4-MesaTop-HUD.png) | The pilot is on foot at 1.75 m AGL with the parked ship in silhouette. The backlighting and absence of a clear skid shadow limit visual judgement of contact. See the independent four-skid measurements above. |
 | [V5 apron from the plain](Images/TerrainSampling/V5-Boundary.png) | The camera faces the group from the native-height end of the walk. The contact test covers the crossing continuously. Broad horizontal bands and stretched foreground texture remain visible. |
-| [V6 shaded approach](Images/TerrainSampling/V6-Shade.png) | Across the northwestern scarp at the same datum altitude, the surface normal points away from the star (dot product −0.085, versus +0.659 at V2). The face is dark with a sunlit rim; individual benches are difficult to read. |
+| [V6 shaded approach](Images/TerrainSampling/V6-Shade.png) | Across the northwestern scarp at the same 217.04 m height above its native terrain reference (201.45 m datum, 177.32 m AGL), the sampled profile normal points away from the star (dot product −0.085, versus +0.659 at V2). The face is dark with a sunlit rim; individual benches are difficult to read. |
 
 To reproduce, use the rendered command above with the map option `/Engine/Maps/Entry?game=/Script/StarProject.VolcanicFieldMode`, 1920 × 1080 and `Automation RunTests TerrainLab.Meridian.PilotViews`. The PNGs are under `Saved/VolcanicPilotViews` in the chosen user directory.
 
 ### Remaining full-scale checks
 
 The pictures and measurements use the existing terrain material and the original art fixture. They leave the authored columns, rock scatter and clear separation of benches and talus for a further art pass. Repeat the six views for the new outlines, verify the grouping of detached forms and inspect a moving approach for visible LOD changes. The controlled V1/V2 timings cover one prebuilt group. Multi-group streaming and memory costs are unmeasured.
+
+## Test record
+
+The [native log extracts](TerrainSamplingResults.txt) include the seed and topology checks, signed skid measurements, both profile traversals, camera transforms and per-block timings.
+
+The production map was also tested on the local integration `9863017617ad7a33467f59d8257186822687121b` (PR #1, PR #5 and this terrain source on the original base). Its Win64 Development Editor compiled with unity enabled. A separate D3D11 standalone run on `/Game/Survey/SurveySystem` passed all three `StarProject.Route.` tests without result warnings. An outdated VC++ redistributable diagnostic was present at editor startup. These automated route tests use staged player positions.
+## Compatibility with the new upstream main
+
+During validation main advanced from `c9d04d294149d355e43fb32733973f8203e9cc5e` to `2288ac53d0401711da74b3184b3bd4a88ff758c6`. The new base adds a different city layout, basin clouds and a ship with a visible cockpit, a walkable cabin and procedural landing skids. It sets `bUseUnity = false` for the project module. The clean Development Editor build on this main therefore uses per-file compilation and needs no cherry-pick of the older unity fix. The original fixture frames and GPU timings describe the earlier lighting and vessel.
+The resolved Source tree of final terrain implementation `fd40d092d02f032c69170d858950254a9412e750` and current main is `46467180a43ec81b0baab5944732effe68e330bd`. The local validation revision was `c25986823bd8571bb25a3cf60fdf616eee3520d3`. Four native terrain tests, the pilot views and the fixed-view draw-count run passed. The first current-main test landed on the crown and found zero legacy static-mesh feet. The updated test locates the four actual sole faces in the procedural hull and computes an area-weighted center for each. The maximum skid-to-visible-triangle gap was 0.846 cm on the crown and 1.633 cm on the apron, both within 2 cm. The pilot exited and reboarded at both sites, then walked 737.46 m across the blend. Across 34 rendered-facet probes, the greatest collider discrepancy was 0.0008 cm.
+
+The fixed-view fixture also uses the new cockpit seat and flight orientation on that base. The 5.350 m offset from the vessel origin is accounted for so the eye and the viewing direction match the intended camera. After landing, pressing E and walking, the V4 pilot was 13.106 m from the parked ship. The larger hull extends beyond the right and top of the original framing.
+
+| Current-main cockpit on approach | Current-main pilot beside the landed ship |
+| --- | --- |
+| ![V2 cockpit and approaching scarp](Images/TerrainSampling/CurrentMain/V2-Approach-HUD.png) | ![V4 parked procedural vessel with ladder and skids](Images/TerrainSampling/CurrentMain/V4-MesaTop-HUD.png) |
+
+Other current-main pilot views: [V3 cliff foot](Images/TerrainSampling/CurrentMain/V3-CliffFoot.png), [V5 apron](Images/TerrainSampling/CurrentMain/V5-Boundary.png), [V6 shaded cockpit approach](Images/TerrainSampling/CurrentMain/V6-Shade.png).
+Under the new renderer the V1 median was **80 draws without the group and 83 with it**. V2 was **70 without and 64 with**. Both 96-frame blocks at each setting reproduced those medians. This is the isolated terrain scene with current-main lighting. A second editor and compiler work overlapped the run, so the comparison uses draw counts only. [All 768 draw samples](Images/TerrainSampling/CurrentMain/DrawCalls.csv)
+
+| Current-main view | Group disabled | Group enabled |
+| --- | --- | --- |
+| V1 | [Native plain](Images/TerrainSampling/CurrentMain/V1Base.png) | [Volcanic group](Images/TerrainSampling/CurrentMain/V1Group.png) |
+| V2 | [Native horizon](Images/TerrainSampling/CurrentMain/V2Base.png) | [Mesa scarp](Images/TerrainSampling/CurrentMain/V2Group.png) |
