@@ -72,4 +72,8 @@ namespace TerrainGroups
     const FPlanet& DemoPlanet(int32 Index);
     FSample Sample(const FPlanet& Planet, const FVector3d& BodyDirection);
     FScarpExtent ScarpExtent(const FRegion& Region, EBody Body);
+
+    // The full-scale fixture uses the same tableland cross-section, in metres.
+    double VolcanicHeightMeters(const FRegion& Region, EBody Body, FVector2D OffsetMeters,
+        FMaterialWeights& OutMaterials);
 }

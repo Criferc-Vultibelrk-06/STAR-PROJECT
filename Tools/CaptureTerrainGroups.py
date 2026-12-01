@@ -89,6 +89,10 @@ cap.set_editor_property("texture_target", target)
 presets = (("Meridian", 12000.), ("Cinder", 16000.))
 views = ("Globe", "Tableland", "Layout")
 captures = [(i, view) for i in range(len(presets)) for view in views]
+# Set STAR_COMPARE_SCARP=1 to compare the same Cinder scarp before and after refinement.
+compare_scarp = os.environ.get("STAR_COMPARE_SCARP") == "1"
+if compare_scarp:
+    captures = [(1, "ScarpCoarse"), (1, "ScarpRefined")]
 capture_index = 0
 frame = 0
 
@@ -96,6 +100,8 @@ frame = 0
 def set_view(i, view):
     radius = presets[i][1]
     sphere.set_editor_property("planet_index", i)
+    if compare_scarp:
+        sphere.set_editor_property("refinement_levels", 0 if view == "ScarpCoarse" else 2)
     sphere.rebuild_surface()
     if view == "Layout":
         # Raking light across the scarp from the side, as on the mesa views.
@@ -121,6 +127,11 @@ def set_view(i, view):
         # Align screen vertical with the mesa's local up, even on the equator.
         rotation = ue.MathLibrary.make_rot_from_xz(aim - eye, up)
         width = radius * 1.05
+        if compare_scarp:
+            # Inspect the near side of the same matched mesa, above its apron.
+            aim = unit(up + east * .19 - north * .04) * (radius * 1.024)
+            rotation = ue.MathLibrary.make_rot_from_xz(aim - eye, up)
+            width = radius * .51
     cap.set_editor_property("ortho_width", width)
     camera.set_actor_location_and_rotation(eye, rotation, False, True)
 

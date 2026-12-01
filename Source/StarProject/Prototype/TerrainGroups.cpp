@@ -375,6 +375,15 @@ namespace TerrainGroups
         }
     }
 
+    double VolcanicHeightMeters(const FRegion& Region, EBody Body, FVector2D OffsetMeters,
+        FMaterialWeights& OutMaterials)
+    {
+        const FVector2D UV = OffsetMeters * (2. / Region.SizeMeters);
+        const FProfile Profile = Tableland(Region, Styles[static_cast<int32>(Body)], UV.X, UV.Y);
+        OutMaterials = Profile.Materials;
+        return Profile.HeightMeters;
+    }
+
     const TCHAR* FamilyName(EFamily Family)
     {
         const int32 Index = static_cast<int32>(Family);
