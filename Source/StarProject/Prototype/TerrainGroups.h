@@ -58,8 +58,9 @@ namespace TerrainGroups
     };
 
     // Horizontal sizes, in authored metres, that a volcanic tableland's scarp needs the
-    // surface sampler to keep: the narrowest bench, the narrowest cliff run (horizontal
-    // width of one cliff tier) and the widest rim-to-cliff-foot band. All zero for other families.
+    // surface sampler to keep: the narrowest bench, the narrowest cliff run (horizontal width
+    // of one cliff tier) and the widest rim-to-cliff-foot band (through the deepest gully).
+    // All zero for other families.
     struct FScarpExtent
     {
         double NarrowestBenchMeters = 0., NarrowestCliffRunMeters = 0., ScarpBandMeters = 0.;

@@ -38,8 +38,10 @@ Even 384 cells per face (up to about 77 m at feature scale) is still too coarse 
 
 | Body | Narrowest bench | Narrowest cliff run | Widest cliff band |
 | --- | ---: | ---: | ---: |
-| Meridian | 16.8 m | 10.5 m | 381 m |
-| Cinder | 9.1 m | 3.2 m | 205 m |
+| Meridian | 16.8 m | 10.5 m | 475 m |
+| Cinder | 9.1 m | 3.2 m | 255 m |
+
+The band widths include pass 2's deepest gullies (see below); cliff runs and bench widths are unchanged by them.
 
 For the sampler:
 - **Benches:** to keep every bench, place at least two samples across it. That means spacing no wider than about 8 m on Meridian scarps and about 4.5 m on Cinder.
@@ -71,9 +73,35 @@ Relief is unchanged from #4: 155–317 m × 1.6 on Meridian (248–507 m), and �
 | Corner rounding (× tier height) | .28 | .04 |
 | Bench scale | 1.15 | .80 |
 | Apron | 680 m | 320 m |
-| Rock weight: crown / plain / talus / scarp band | .05 / .10 / .50 / .75 | .62 / .18 / .85 / .90 |
+| Rock weight: crown / plain / talus / scarp band | .05 / .10 / .50 / .75 | .62 / .18 / .85 / .30 (pass 2; was .90) |
 
 **Materials** (`TablelandMaterials`). Rock weight rises with slope from 14° to 30° up to the talus value, then from 38° to 55° to full rock. Flat ground takes the crown or plain value by height. The whole rim-to-cliff-foot band is raised to the scarp-band value, so a bench narrower than one sample still reads as part of the rock face. Meridian keeps about a quarter of its benches dusted.
+
+## Pass 2: rim breakup and Cinder bench weight
+
+Two issues showed at real scale in the material preview (PR #8): Cinder's benches vanished in shade, and every scarp had plane cliff walls over a ruler-straight cliff foot. Both are fixed with the smallest profile and weight changes that would do it.
+
+**Cinder benches.** The scarp-band rock floor drops from .90 to .30 on Cinder. That floor was a workaround for the coarse exhibit mesh; it also made every Cinder bench 90% dark rock, the same as the cliffs. Cliffs stay full rock by slope, crowns keep their .62 dark rock, and with PR #8's Cinder instance the benches now take red scoria.
+
+**Rim breakup** (`Prototype/ScarpBreakup.h`, applied in `Table()` to each table's outward distance, keyed by angle round the table):
+
+| Component | Along the rim | Across the scarp |
+| --- | --- | --- |
+| Meander | smooth, about 350 m long, ±8% of the rim-to-cliff-foot band | whole scarp and talus; fades across the apron |
+| Buttresses | faceted (piecewise linear), two octaves about 22 m and 47 m apart, standing out 4-9 m | cliffs only; fades over the upper half of the talus |
+| Gullies | one site per ~150 m of rim, under half cut; V-shaped, 12-72 m wide, 5-35% of the band deep, small ones commonest | deepest in the caprock, stepping down across each bench to 30% below the lowest cliff, then fading across the talus and upper apron as a chute |
+
+The offset is constant across every cliff, so cliff heights and runs keep their authored values and bench heights stay level. It changes only across benches (which widen where a gully cuts the tier above back further than the tier below) and across the talus and apron. Gully depth is capped at .4 × bench width ÷ the per-bench step, so every bench surface still descends outward. All values derive from the table's section seed, so a matched site gets the same rim on both bodies.
+
+`ScarpExtent` now adds 70% of the deepest possible gully to the rim-to-foot band (Meridian 381 → 475 m, Cinder 205 → 255 m). The narrowest bench and cliff run are unchanged.
+
+Standalone preview of the matched mesa at real scale (PR #8's `AVolcanicMaterialPreview`, which uses the same `ScarpBreakup.h`), before and after, under identical lighting:
+
+![Rim breakup, before and after](Images/TablelandArtPass/RimBreakupPreview.jpg)
+
+![Shaded scarp, before and after](Images/TablelandArtPass/RimBreakupShade.jpg)
+
+The exhibit globes in this branch are not re-captured: at their 96-cell density the new gullies (12-72 m) and buttresses are smaller than one exhibit cell, so only the full-scale scene can judge them.
 
 ## Reproduce
 

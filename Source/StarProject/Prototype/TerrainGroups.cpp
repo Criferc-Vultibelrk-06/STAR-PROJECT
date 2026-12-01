@@ -1,4 +1,5 @@
 #include "TerrainGroups.h"
+#include "ScarpBreakup.h"
 
 #include "Containers/StaticArray.h"
 #include "Math/RandomStream.h"
@@ -59,7 +60,7 @@ namespace TerrainGroups
             {{.15f,.115f,.09f}, {.61f,.365f,.15f}, {.35f,.32f,.285f}, 1.6, 680., 13000.,
                 70., 33., .36, .28, 1.15, .05, .10, .50, .75},
             {{.063f,.052f,.06f}, {.37f,.095f,.044f}, {.185f,.142f,.14f}, 1., 320., 8000.,
-                82., 35., .20, .04, .80, .62, .18, .85, .90}
+                82., 35., .20, .04, .80, .62, .18, .85, .30}  // scoria settles on Cinder benches
         };
 
         double Smooth(double Start, double End, double X)
@@ -94,6 +95,15 @@ namespace TerrainGroups
             int32 Count = 0;
             // Outward distance of the last cliff foot, and the narrowest bench and cliff run.
             double CliffFoot = 0., NarrowestBench = TNumericLimits<double>::Max(), NarrowestCliff = TNumericLimits<double>::Max();
+            int32 Seed = 0, BenchCount = 0;
+            double BenchFrom[3] = {}, BenchTo[3] = {};
+
+            ScarpBreakup::FScarp Breakup() const
+            {
+                ScarpBreakup::FScarp Scarp{CliffFoot, At[Count - 2], At[Count - 1], BenchCount};
+                for (int32 B = 0; B < BenchCount; ++B) { Scarp.BenchStart[B] = BenchFrom[B]; Scarp.BenchEnd[B] = BenchTo[B]; }
+                return Scarp;
+            }
 
             void Add(double X, double Slope, double Rounding)
             {
@@ -160,6 +170,7 @@ namespace TerrainGroups
             const double Apron = Style.ApronMeters * (Variant == EVariant::Butte ? .6 : 1.);
             FScarpSection Section;
             Section.Top = Relief;
+            Section.Seed = Seed;
             // Bench widths follow the tier above them; the bench dip is taken out of the cliffs.
             double Tier[4], Bench[3], Dip = 0.;
             for (int32 I = 0; I <= Benches; ++I)
@@ -180,7 +191,9 @@ namespace TerrainGroups
                 if (I < Benches)
                 {
                     Section.Add(X, -BenchDip, .5 * Style.Rounding * Height); // cliff foot onto a bench
+                    Section.BenchFrom[Section.BenchCount] = X;
                     X += Bench[I];
+                    Section.BenchTo[Section.BenchCount++] = X;
                     Section.NarrowestBench = FMath::Min(Section.NarrowestBench, Bench[I]);
                 }
                 else
@@ -264,7 +277,10 @@ namespace TerrainGroups
         FLandform Table(const FOutline& Outline, const FScarpSection& Section, double X, double Y, double& Angle)
         {
             FLandform Result;
-            const double Distance = Outline.Distance(X, Y, Angle);
+            // Meander, flutes and gullies along the rim (ScarpBreakup.h).
+            const double Rim = Outline.Distance(X, Y, Angle);
+            const double Distance = Rim + ScarpBreakup::Offset(Angle * Outline.Radius, 2. * UE_DOUBLE_PI * Outline.Radius,
+                Section.Seed, Section.Breakup(), Rim);
             Result.Relief = Section.Top;
             Result.Height = Section.Height(Distance, Result.Gradient);
             Result.Band = Smooth(-Section.Round[0] - 1., 0., Distance)
@@ -480,9 +496,14 @@ namespace TerrainGroups
         for (int32 I = 0; I < Tables.Count; ++I)
         {
             const FScarpSection& Section = Tables.Section[I];
+            // Rim breakup (ScarpBreakup.h): cliff runs and the narrowest bench are untouched (benches
+            // only widen at gullies), and the deepest gully lengthens the rim-to-foot band by 70% of
+            // its depth.
+            const double DeepestGully = FMath::Min(.35 * Section.CliffFoot,
+                .4 * Section.NarrowestBench / (.7 / FMath::Max(1, Section.BenchCount)));
             Extent.NarrowestBenchMeters = FMath::Min(Extent.NarrowestBenchMeters, Section.NarrowestBench);
             Extent.NarrowestCliffRunMeters = FMath::Min(Extent.NarrowestCliffRunMeters, Section.NarrowestCliff);
-            Extent.ScarpBandMeters = FMath::Max(Extent.ScarpBandMeters, Section.CliffFoot);
+            Extent.ScarpBandMeters = FMath::Max(Extent.ScarpBandMeters, Section.CliffFoot + .7 * DeepestGully);
         }
         return Extent;
     }
