@@ -1,5 +1,5 @@
-﻿param(
-    [Parameter(Mandatory)][ValidateSet('Fixture','Pilot','Fixed','Motion','Streaming')][string]$Check,
+param(
+    [Parameter(Mandatory)][ValidateSet('Fixture','Pilot','Fixed','Motion','Streaming','V2Cost')][string]$Check,
     [Parameter(Mandatory)][string]$Editor,
     [Parameter(Mandatory)][string]$Output
 )
@@ -15,6 +15,7 @@ $filters = @{
     Fixed = 'TerrainLab.Meridian.FixedViews'
     Motion = 'TerrainLab.Meridian.MovingField'
     Streaming = 'TerrainLab.Meridian.StreamingFlight'
+    V2Cost = 'TerrainLab.Meridian.V2SurfaceCost'
 }
 $map = '/Engine/Maps/Entry?game=/Script/Engine.GameModeBase'
 if ($Check -eq 'Pilot') { $map = '/Engine/Maps/Entry?game=/Script/StarProject.VolcanicFieldMode' }
@@ -23,7 +24,7 @@ if ($Check -eq 'Pilot') { $mode = $mode -replace 'ResX=1280','ResX=1920' -replac
 if ($Check -eq 'Fixture') { $mode = @('/Engine/Maps/Entry','-nullrhi') }
 # This gate polls the automation controller on the empty Entry map, before
 # the experiment starts. Each performance test applies its own warmup.
-if ($Check -in 'Motion','Fixed','Streaming') {
+if ($Check -in 'Motion','Fixed','Streaming','V2Cost') {
     $mode += '-ini:Engine:[/Script/Engine.AutomationTestSettings]:DefaultInteractiveFramerate=5.0'
 }
 $filter = $filters[$Check]

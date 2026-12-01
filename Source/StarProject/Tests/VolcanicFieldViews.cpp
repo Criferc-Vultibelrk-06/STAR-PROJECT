@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/VolcanicFieldScene.h"
+#include "VolcanicFieldViewTransforms.h"
 #include "../SurveyWorld.h"
 #include "../SurveyTerrain.h"
 #include "ProceduralMeshComponent.h"
@@ -21,12 +22,6 @@
 
 namespace VolcanicFieldViews
 {
-struct FView
-{
-    const TCHAR* Name;
-    FVector Eye, Aim;
-};
-
 FVector AboveBase(double E, double N, double HeightM)
 {
     return AVolcanicFieldScene::SitePosition(E, N, HeightM - AVolcanicFieldScene::ReliefMeters(E, N));
