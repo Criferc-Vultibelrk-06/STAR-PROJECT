@@ -8,7 +8,8 @@ namespace TerrainAdaptiveMesh
 {
     // Even the finest leaf has a representable centre, used when stitching an edge.
     constexpr int32 MaxDepth = 2;
-    constexpr int32 CellSpan = 1 << (MaxDepth + 2); // includes the optional scarp level
+    constexpr int32 FieldDepth = 6;
+    constexpr int32 CellSpan = 1 << (FieldDepth + 1);
 
     struct FPatch
     {
@@ -23,6 +24,7 @@ namespace TerrainAdaptiveMesh
         FVector Position;
         double HeightCm;
         FLinearColor Color;
+        FLinearColor NativeAlbedo = FLinearColor::Black; // Native field colour packed into optional UV channels.
     };
 
     struct FVertex
@@ -51,5 +53,8 @@ namespace TerrainAdaptiveMesh
     // subdivision only on leaves still exceeding that residual.
     FMesh Build(TConstArrayView<FPatch> Patches, TFunctionRef<FSample(FIntVector)> Sample,
         int32 Levels, double ErrorCm, double ScarpErrorCm = 0.);
-    void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& Component);
+    // The two full-scale LODs share a lattice and refinement over all volcanic relief.
+    // The near LOD adds detail to the surrounding native plain.
+    FMesh BuildField(const FPatch& Patch, TFunctionRef<FSample(FIntVector)> Sample, bool bNear);
+    void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& Component, bool bNativeAlbedoUVs = false);
 }

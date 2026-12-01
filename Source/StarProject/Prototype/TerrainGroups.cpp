@@ -323,12 +323,11 @@ namespace TerrainGroups
             return Tables;
         }
 
-        FProfile Tableland(const FRegion& Region, const FBodyStyle& Style, double U, double V)
+        FProfile Tableland(const FRegion& Region, const FBodyStyle& Style, const FTables& Tables, double U, double V)
         {
             // Local metres: U and V are 1 at half the site size, along the strike axes.
             const double Half = .5 * Region.SizeMeters;
             const double X = U * Half, Y = V * Region.Aspect * Half;
-            const FTables Tables = BuildTables(Region, Style);
             double Angle;
             FLandform Form = Table(*Tables.Outline[0], Tables.Section[0], X, Y, Angle);
             if (Region.Variant == EVariant::Plateau)
@@ -375,13 +374,20 @@ namespace TerrainGroups
         }
     }
 
-    double VolcanicHeightMeters(const FRegion& Region, EBody Body, FVector2D OffsetMeters,
-        FMaterialWeights& OutMaterials)
+    FVolcanicSampler MakeVolcanicSampler(const FRegion& Region, EBody Body, bool bIncludeRemnants)
     {
-        const FVector2D UV = OffsetMeters * (2. / Region.SizeMeters);
-        const FProfile Profile = Tableland(Region, Styles[static_cast<int32>(Body)], UV.X, UV.Y);
-        OutMaterials = Profile.Materials;
-        return Profile.HeightMeters;
+        const FBodyStyle& Style = Styles[static_cast<int32>(Body)];
+        FTables Tables = BuildTables(Region, Style);
+        // Explicit field records place the mesa and butte separately. The region
+        // sampler on the spherical exhibits still uses the complete authored group.
+        if (!bIncludeRemnants) Tables.Count = 1;
+        return [Region, Body, Tables = MoveTemp(Tables)](FVector2D Offset, FMaterialWeights& Materials)
+        {
+            const FVector2D UV = Offset * (2. / Region.SizeMeters);
+            const auto Profile = Tableland(Region, Styles[static_cast<int32>(Body)], Tables, UV.X, UV.Y);
+            Materials = Profile.Materials;
+            return Profile.HeightMeters;
+        };
     }
 
     const TCHAR* FamilyName(EFamily Family)
@@ -543,7 +549,7 @@ namespace TerrainGroups
             const double U = ToLocal * FVector3d::DotProduct(Direction, Region.Across);
             const double V = ToLocal * FVector3d::DotProduct(Direction, Region.Along);
             const bool bImpact = Region.Order == 1;
-            const FProfile Profile = bImpact ? Impact(Region, U, V) : Tableland(Region, Style, U, V);
+            const FProfile Profile = bImpact ? Impact(Region, U, V) : Tableland(Region, Style, BuildTables(Region, Style), U, V);
             const double Contribution = Weight * Profile.HeightMeters * Region.DemoCmPerMeter;
             if (bImpact)
             {

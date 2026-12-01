@@ -1,4 +1,5 @@
 #include "VolcanicFieldScene.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "TerrainAdaptiveMesh.h"
 #include "TerrainGroups.h"
 #include "../SurveyTerrain.h"
@@ -10,6 +11,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "ProceduralMeshComponent.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInterface.h"
 
 namespace VolcanicField
 {
@@ -36,6 +39,14 @@ namespace VolcanicField
         // A, B, C, D of the parent two triangles, in the same order as SurveyWorld.cpp.
         FVector Corners[4];
         FVector2D Low, High;
+        FVector Planes[2];
+        double PlaneD[2];
+
+        double Radius(FVector2D UV, FVector Up) const
+        {
+            const int32 Side = UV.X + UV.Y <= 1. ? 0 : 1;
+            return PlaneD[Side] / FVector::DotProduct(Planes[Side],Up);
+        }
 
         FCell()
         {
@@ -43,6 +54,13 @@ namespace VolcanicField
                 Corners[I] = SurveyTerrain::Vertex(0, CellX + (I & 1), CellY + (I >> 1));
             Low = EN(Corners[0]);
             High = EN(Corners[3]);
+            // Same two triangle planes as GroundRadius; these four native corners are fixed.
+            for (int32 Side = 0; Side < 2; ++Side)
+            {
+                const FVector& A = Corners[Side * 3];
+                Planes[Side] = FVector::CrossProduct(Corners[1]-A,Corners[2]-A).GetSafeNormal();
+                PlaneD[Side] = FVector::DotProduct(Planes[Side],A);
+            }
         }
     };
 
@@ -56,6 +74,9 @@ namespace VolcanicField
     {
         FVector2D Center;
         FRegion Profile;
+        FVolcanicSampler Sample;
+        FForm(FVector2D InCenter, const FRegion& InProfile)
+            : Center(InCenter), Profile(InProfile), Sample(MakeVolcanicSampler(InProfile,EBody::Meridian,false)) {}
     };
 
     const TArray<FForm>& Forms()
@@ -63,12 +84,12 @@ namespace VolcanicField
         static const TArray<FForm> Value = []
         {
             // The mesa uses the same site-0 cross-section as the matched exhibit.
-            // The third feature is a butte-sized remnant using this tableland fixture.
             const FRegion Mesa = DemoPlanet(0).Regions[0];
             FRegion Plateau = Mesa, Remnant = Mesa;
             Plateau.Variant = EVariant::Plateau;
             Plateau.SizeMeters = 5100.;
             Plateau.ReliefMeters = 310.;
+            Remnant.Variant = EVariant::Butte;
             Remnant.SizeMeters = 280.;
             Remnant.ReliefMeters = 105.;
             return TArray<FForm>{{PlateauEN,Plateau},{MesaEN,Mesa},{RemnantEN,Remnant}};
@@ -87,7 +108,7 @@ namespace VolcanicField
         {
             const FVector2D Offset = Position - Form.Center;
             FMaterialWeights Weights{};
-            const double Height = VolcanicHeightMeters(Form.Profile, EBody::Meridian, Offset, Weights);
+            const double Height = Form.Sample(Offset, Weights);
             if (Height > Highest)
             {
                 Highest = Height;
@@ -147,7 +168,7 @@ namespace VolcanicField
         const int32 First = Mesh.Vertices.Num();
         constexpr int32 Ring[] = {0,1,3,2};
         for (int32 I : Ring)
-            Mesh.Vertices.Add({{}, {Cell().Corners[I] - Origin, 0., Base[I].Color}, Base[I].Normal});
+            Mesh.Vertices.Add({{}, {Cell().Corners[I] - Origin, 0., FLinearColor::Transparent, Base[I].Color}, Base[I].Normal});
         TArray<int32>& Indices = Mesh.Sections[0].Indices;
         for (int32 Side = 0; Side < 4; ++Side)
         {
@@ -165,12 +186,13 @@ namespace VolcanicField
         }
     }
 
-    void BuildLOD(UProceduralMeshComponent& Component, int32 Cells, double ToleranceCm,
+    void BuildLOD(UProceduralMeshComponent& Component, bool bNear,
         const FBaseVertex (&Base)[4])
     {
         const FCell& Domain = Cell();
         const FVector Origin = Domain.Corners[0];
         Component.SetRelativeLocation(Origin);
+        constexpr int32 Cells = 96;
         const int32 Last = Cells * TerrainAdaptiveMesh::CellSpan;
         auto Sample = [&](FIntVector Key) -> TerrainAdaptiveMesh::FSample
         {
@@ -180,18 +202,35 @@ namespace VolcanicField
             FMaterialWeights Materials{};
             const double H = Displacement(M, Materials);
             const FVector Up = Direction(M);
-            const double R = SurveyTerrain::GroundRadius(Up) + H * 100.;
-            const FLinearColor Fixture = FMath::Lerp(FLinearColor(.61f,.365f,.15f),
-                FLinearColor(.15f,.115f,.09f), float(Materials.ExposedRock));
-            const FLinearColor Color = FMath::Lerp(BaseColor(UV, Base), Fixture,
-                float(FMath::SmoothStep(0., 4., H)));
-            return {Up*R - Origin, R-SurveyTerrain::MeanRadius, Color};
+            const double R = Domain.Radius(UV,Up) + H * 100.;
+            // The authored shader reads RGB rock/cover/ejecta. The native regolith
+            // shader reads the original triangle albedo from the two UV channels.
+            const FLinearColor Weights(Materials.ExposedRock, Materials.SurfaceCover,
+                Materials.Ejecta, FMath::SmoothStep(0., 4., H));
+            return {Up*R - Origin, H * 100., Weights, BaseColor(UV, Base)};
         };
         const TerrainAdaptiveMesh::FPatch Patch{{0,0,0},{1,0,0},{0,1,0},{Cells,Cells}};
-        auto Mesh = TerrainAdaptiveMesh::Build(MakeArrayView(&Patch,1), Sample,
-            TerrainAdaptiveMesh::MaxDepth, ToleranceCm);
+        auto Mesh = TerrainAdaptiveMesh::BuildField(Patch, Sample, bNear);
+        // Area-weighted triangle normals depend on diagonal direction on narrow benches.
+        // Use derivatives of this exact sampled profile for the shading normal on the field.
+        // Both LODs then shade the same body-space point identically even in the native plain.
+        auto Position = [&](FVector2D M)
+        {
+            FMaterialWeights Weights{};
+            const FVector Up = Direction(M);
+            const double R = Domain.Radius((M - Domain.Low)/(Domain.High - Domain.Low),Up);
+            return Up * (R + 100. * Displacement(M,Weights));
+        };
+        constexpr double HalfStepM = .5;
+        for (auto& Vertex : Mesh.Vertices)
+        {
+            const FVector2D M = EN(Vertex.Sample.Position + Origin);
+            const FVector East = Position(M + FVector2D(HalfStepM,0.)) - Position(M - FVector2D(HalfStepM,0.));
+            const FVector North = Position(M + FVector2D(0.,HalfStepM)) - Position(M - FVector2D(0.,HalfStepM));
+            Vertex.Normal = FVector::CrossProduct(East,North).GetSafeNormal();
+        }
         AddCollar(Mesh, Last, Origin, Base);
-        TerrainAdaptiveMesh::CreateSection(Mesh,0,Component);
+        TerrainAdaptiveMesh::CreateSection(Mesh,0,Component,true);
     }
 }
 
@@ -199,8 +238,14 @@ AVolcanicFieldScene::AVolcanicFieldScene()
 {
     NearField = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("VolcanicFieldNear"));
     FarField = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("VolcanicFieldFar"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
+        TEXT("/Game/Prototype/VolcanicField/MI_VolcanicField_Meridian"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Regolith(
+        TEXT("/Game/Prototype/VolcanicField/M_VolcanicFieldRegolith"));
     for (UProceduralMeshComponent* Component : {NearField.Get(),FarField.Get()})
     {
+        Component->SetMaterial(0,Material.Object);
+        Component->SetMaterial(1,Regolith.Object);
         Component->SetupAttachment(GetRootComponent());
         Component->bUseAsyncCooking = false;
         Component->bUseComplexAsSimpleCollision = true;
@@ -246,10 +291,8 @@ void AVolcanicFieldScene::PrepareField()
             ParentTile = Tile;
             NativeCellIndex = I;
             NativeIndices = Fine->ProcIndexBuffer;
-            NearField->SetMaterial(0,Tile->GetMaterial(0));
-            FarField->SetMaterial(0,Tile->GetMaterial(0));
-            BuildLOD(*NearField,192,20.,Base);
-            BuildLOD(*FarField,96,100.,Base);
+            BuildLOD(*NearField,true,Base);
+            BuildLOD(*FarField,false,Base);
             SetGroupEnabled(bGroupEnabled);
             return;
         }
@@ -260,6 +303,12 @@ void AVolcanicFieldScene::PrepareField()
 void AVolcanicFieldScene::SetGroupEnabled(bool bEnabled)
 {
     bGroupEnabled = bEnabled;
+    for (UHierarchicalInstancedStaticMeshComponent* Bed : RockBeds)
+    {
+        if (!Bed) continue;
+        Bed->SetVisibility(bEnabled);
+        Bed->SetCollisionEnabled(bEnabled ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    }
     if (!ParentTile) return;
     const FProcMeshSection* Existing = ParentTile->GetProcMeshSection(0);
     const FProcMeshSection* Far = ParentTile->GetProcMeshSection(1);
@@ -335,6 +384,8 @@ void AVolcanicFieldScene::BeginPlay()
 {
     Super::BeginPlay();
     PrepareField();
+    PopulateFieldRocks();
+    SetGroupEnabled(bGroupEnabled);
 }
 
 void AVolcanicFieldScene::Tick(float DeltaTime)

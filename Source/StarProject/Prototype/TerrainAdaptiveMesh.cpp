@@ -15,9 +15,10 @@ struct FLeaf
 class FBuilder
 {
 public:
-    FBuilder(TFunctionRef<FSample(FIntVector)> InSample, int32 InLevels, double InError, double InScarpError)
-        : Sample(InSample), Levels(InLevels + (InLevels == MaxDepth && InScarpError > 0.)),
-          ErrorCm(InError), ScarpErrorCm(InScarpError) {}
+    FBuilder(TFunctionRef<FSample(FIntVector)> InSample, int32 InLevels, double InError, double InScarpError,
+             bool bInField = false, bool bInNear = false)
+        : Sample(InSample), Levels(InLevels), ErrorCm(InError), ScarpErrorCm(InScarpError),
+          bField(bInField), bNear(bInNear) {}
 
     FMesh Run(TConstArrayView<FPatch> Patches)
     {
@@ -72,8 +73,14 @@ private:
         const int32 Span = CellSpan >> Leaf.Depth;
         const FIntVector A = Leaf.Origin, U = Patch.AxisX * Span, V = Patch.AxisY * Span;
         const FIntVector B = A + U, C = A + V, D = B + V;
-        const double Limit = Leaf.Depth == MaxDepth ? ScarpErrorCm : ErrorCm;
-        if (Leaf.Depth < Levels && (MidError(A,B) > Limit || MidError(B,D) > Limit
+        // The field samples relief above two native planar facets. Both LODs keep the same
+        // cells wherever this relief is nonzero, including the apron and edge of the scarp.
+        // In the remaining plain the near mesh may subdivide an exactly coplanar native facet.
+        const bool bSplitBase = bField && Leaf.Depth == 0 && (bNear ||
+            At(A).HeightCm > .001 || At(B).HeightCm > .001 || At(C).HeightCm > .001 ||
+            At(D).HeightCm > .001 || At((B+C)/2).HeightCm > .001);
+        const double Limit = !bField && Leaf.Depth == MaxDepth ? ScarpErrorCm : ErrorCm;
+        if (Leaf.Depth < Levels && (bSplitBase || MidError(A,B) > Limit || MidError(B,D) > Limit
             || MidError(D,C) > Limit || MidError(C,A) > Limit || MidError(B,C) > Limit))
         {
             const uint8 Depth = Leaf.Depth + 1;
@@ -151,6 +158,7 @@ private:
     int32 Levels;
     double ErrorCm;
     double ScarpErrorCm;
+    bool bField, bNear;
     TMap<FIntVector, FSample> Samples;
     TSet<FIntVector> Corners;
     TMap<FIntVector, int32> ByPoint;
@@ -161,14 +169,21 @@ private:
 FMesh Build(TConstArrayView<FPatch> Patches, TFunctionRef<FSample(FIntVector)> Sample, int32 Levels,
     double ErrorCm, double ScarpErrorCm)
 {
-    return FBuilder(Sample, FMath::Clamp(Levels, 0, MaxDepth), FMath::Max(0., ErrorCm), ScarpErrorCm).Run(Patches);
+    const int32 Depth = FMath::Clamp(Levels, 0, MaxDepth) + (Levels >= MaxDepth && ScarpErrorCm > 0.);
+    return FBuilder(Sample, Depth, FMath::Max(0., ErrorCm), ScarpErrorCm).Run(Patches);
 }
 
-void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& Component)
+FMesh BuildField(const FPatch& Patch, TFunctionRef<FSample(FIntVector)> Sample, bool bNear)
+{
+    return FBuilder(Sample, FieldDepth, 8., 0., true, bNear).Run(MakeArrayView(&Patch,1));
+}
+
+void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& Component, bool bNativeAlbedoUVs)
 {
     TMap<int32, int32> ToLocal;
     TArray<FVector> Positions, Normals;
     TArray<FLinearColor> Colors;
+    TArray<FVector2D> NativeRG, NativeB;
     TArray<int32> Indices;
     const TArray<int32>& Source = Mesh.Sections[Section].Indices;
     Indices.Reserve(Source.Num());
@@ -182,11 +197,49 @@ void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& C
             const int32 NewIndex = Positions.Add(Vertex.Sample.Position);
             Normals.Add(Vertex.Normal);
             Colors.Add(Vertex.Sample.Color);
+            if (bNativeAlbedoUVs)
+            {
+                const auto& Albedo = Vertex.Sample.NativeAlbedo;
+                NativeRG.Emplace(Albedo.R, Albedo.G);
+                NativeB.Emplace(Albedo.B, 0.);
+            }
             ToLocal.Add(Index, NewIndex);
             Indices.Add(NewIndex);
         }
     }
     // The procedural mesh cooks Chaos collision from these same submitted triangles.
-    Component.CreateMeshSection_LinearColor(0, Positions, Indices, Normals, {}, Colors, {}, true);
+    Component.CreateMeshSection_LinearColor(0, Positions, Indices, Normals, NativeRG, NativeB, {}, {}, Colors, {}, true);
+    if (bNativeAlbedoUVs)
+    {
+        // A second render-only pass supplies the native regolith where volcanic coverage
+        // fades out. Both masks use the same pixel threshold and vertex alpha. Copy only
+        // the participating triangles; the complete collision surface stays in section 0.
+        FProcMeshSection Native;
+        const FProcMeshSection& Field = *Component.GetProcMeshSection(0);
+        TMap<uint32,uint32> ToNative;
+        for (int32 I = 0; I < Field.ProcIndexBuffer.Num(); I += 3)
+        {
+            const uint32* Tri = Field.ProcIndexBuffer.GetData()+I;
+            if (Field.ProcVertexBuffer[Tri[0]].Color.A == 255 &&
+                Field.ProcVertexBuffer[Tri[1]].Color.A == 255 &&
+                Field.ProcVertexBuffer[Tri[2]].Color.A == 255) continue;
+            for (int32 J = 0; J < 3; ++J)
+            {
+                const uint32 Index = Tri[J];
+                if (const uint32* Found = ToNative.Find(Index))
+                    Native.ProcIndexBuffer.Add(*Found);
+                else
+                {
+                    const FProcMeshVertex& V = Field.ProcVertexBuffer[Index];
+                    const uint32 Local = Native.ProcVertexBuffer.Add(V);
+                    Native.SectionLocalBox += V.Position;
+                    Native.ProcIndexBuffer.Add(Local);
+                    ToNative.Add(Index, Local);
+                }
+            }
+        }
+        Native.bEnableCollision = false;
+        Component.SetProcMeshSection(1,Native);
+    }
 }
 }

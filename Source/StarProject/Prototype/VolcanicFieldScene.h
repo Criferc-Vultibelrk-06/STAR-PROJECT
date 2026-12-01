@@ -4,6 +4,8 @@
 #include "../SurveyWorld.h"
 #include "VolcanicFieldScene.generated.h"
 
+class UHierarchicalInstancedStaticMeshComponent;
+
 // Opt-in, origin-centred Meridian. Only this actor replaces a native terrain cell.
 UCLASS()
 class AVolcanicFieldScene : public ASurveyPlanet
@@ -32,6 +34,7 @@ public:
     UFUNCTION(BlueprintPure, Category="Volcanic field")
     static double ReliefMeters(double EastMeters, double NorthMeters);
 
+    static double ProfileCrossing(FVector2D Center, FVector2D Bearing, double Fraction);
     static FVector2D WalkStartEN();
     static FVector2D WalkEndEN();
     UProceduralMeshComponent* MeshForDetail(bool bNear) const;
@@ -46,6 +49,8 @@ private:
     UPROPERTY() bool bGroupEnabled = true;
     UPROPERTY() bool bNearDetail = true;
 
+    UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> RockBeds;
+    void PopulateFieldRocks();
     void PrepareField();
     void SwitchSurface();
 };

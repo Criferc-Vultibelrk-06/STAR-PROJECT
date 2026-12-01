@@ -80,7 +80,7 @@ public:
             {
                 // Crown margin just inboard of the first bench. Face inward to
                 // exit on that side; then turn back toward the vessel and scarp.
-                LandingSite = Crown + FVector2D(850.,0.);
+                LandingSite = Crown + FVector2D(Field.ProfileCrossing(Crown,{1.,0.},.999)-28.,0.);
                 Pose(Site(LandingSite,30.),Site(Crown));
                 Frames = 0;
                 Deadline = FPlatformTime::Seconds() + 25.;
@@ -89,8 +89,10 @@ public:
             }
             else
             {
-                const FVector2D Foot = Field.WalkEndEN();
-                const FVector2D Eye = View == 3 ? Foot : Field.WalkStartEN();
+                const FVector2D Foot = Crown + FVector2D(Field.ProfileCrossing(Crown,{1.,0.},.24),0.);
+                // Frame actual basalt joints and talus from the base of the cliff. The
+                // boundary view stands 720 m outward, within the fixed-view brief.
+                const FVector2D Eye = Foot + FVector2D(View == 3 ? 9. : 720.,0.);
                 // Use the collision face for 1.75 m eye height on the talus or plain.
                 const FVector Reference = Site(Eye);
                 FHitResult Hit;
@@ -98,7 +100,12 @@ public:
                 if (!Field.GetWorld()->LineTraceSingleByChannel(Hit,Reference+Above,Reference-Above,ECC_GameTraceChannel1,
                     FCollisionQueryParams(SCENE_QUERY_STAT(VolcanicPilotFloor),true)) || Hit.GetComponent() != Field.SurfaceMesh())
                     return Fail(TEXT("Fixed walking pose missed the active field mesh"));
-                const FVector Aim = Site(CliffMidpoint(FVector2D(1.,0.)));
+                const FVector2D Mid = CliffMidpoint(FVector2D(1.,0.));
+                // Look obliquely along the foot to see the rubble in front of
+                // the jointed wall. The boundary view looks directly across the apron.
+                const FVector Aim = View == 3 ? Site(Foot + FVector2D(-7.,18.),5.) : Site(Mid);
+                Test.AddInfo(FString::Printf(TEXT("%s eye east %.2f north %.2f, distance from scarp foot %.2f m, local relief %.3f m"),
+                    Name(),Eye.X,Eye.Y,FVector2D::Distance(Eye,Foot), Field.ReliefMeters(Eye.X,Eye.Y)));
                 Pose(Hit.ImpactPoint + Reference.GetSafeNormal()*175., Aim);
                 StartExposure();
             }
@@ -127,8 +134,8 @@ public:
             Key(EKeys::E,false);
             if (Pilot.IsFlying() || Pilot.Ship->IsHidden() || !Pilot.ShipPosition().Equals(Parked,.1))
                 return Fail(TEXT("E did not disembark beside the parked, visible ship"));
-            // Walk further inboard from the normal 5.2 m exit. At 13 m the ship
-            // fits in the frame against the outer shelf with the pilot at eye height.
+            // Walk inboard from the normal exit until the entire production vessel
+            // and the outer shelf fit in the 65 degree field of view.
             Key(EKeys::W,true);
             Phase = EPhase::Walk;
             Deadline = FPlatformTime::Seconds() + 12.;
@@ -136,15 +143,18 @@ public:
         }
         if (Phase == EPhase::Walk)
         {
-            if (FVector::Dist(Pilot.GetActorLocation(),Parked) < 1300.)
+            if (FVector::Dist(Pilot.GetActorLocation(),Parked) < 2100.)
             {
                 if (FPlatformTime::Seconds() >= Deadline) return Fail(TEXT("Pilot failed to walk away from the ship"));
                 return false;
             }
             Key(EKeys::W,false);
-            // Aim slightly to one side of the ship so it does not cover the edge.
-            const FVector2D Beyond = LandingSite + FVector2D(600.,110.);
-            Look(Site(Beyond) - Pilot.GetActorLocation());
+            // Look at the parked vessel and the horizon beyond it. A point on the
+            // plain hundreds of metres below the lip would aim into the crown.
+            const FVector Up = Parked.GetSafeNormal();
+            const FVector ToShip = Parked - Pilot.GetActorLocation();
+            const FVector Side = FVector::CrossProduct(Up,ToShip.GetSafeNormal()).GetSafeNormal();
+            Look(ToShip + Side*330. - Up*50.);
             StartExposure();
             return false;
         }
