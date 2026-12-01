@@ -2,6 +2,10 @@
 #include "TerrainAdaptiveMesh.h"
 #include "TerrainGroups.h"
 #include "../SurveyTerrain.h"
+#include "Camera/CameraComponent.h"
+#if __has_include("../SurveyVessel.h")
+#include "../SurveyVessel.h"
+#endif
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -375,6 +379,30 @@ FVector2D AVolcanicFieldScene::WalkEndEN()
     return {East, MesaEN.Y};
 }
 
+void AVolcanicFieldPilot::StageView(const FVector& Eye, const FVector& Aim)
+{
+    const FVector Up = Eye.GetSafeNormal(), Direction = (Aim-Eye).GetSafeNormal();
+    Heading = FVector::VectorPlaneProject(Direction,Up).GetSafeNormal();
+    Pitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Direction.Dot(Up),-1.,1.)));
+    FQuat Hull = FRotationMatrix::MakeFromZX(Up,Heading).ToQuat();
+    FVector Seat = FVector::ZeroVector;
+    FRotator CameraLook(Pitch,0.,0.);
+#if __has_include("../SurveyVessel.h")
+    if (IsFlying())
+    {
+        // Walkable-vessel flight places the camera at the physical seat and
+        // aims the hull. The survey prototype instead aims the origin camera.
+        FlightTilt = FRotator(Pitch,0.,0.);
+        Hull *= FlightTilt.Quaternion();
+        Seat = SurveyVessel::SeatEye;
+        CameraLook = FRotator::ZeroRotator;
+    }
+#endif
+    SetActorLocationAndRotation(Eye-Hull.RotateVector(Seat),Hull);
+    Camera->SetRelativeLocationAndRotation(Seat,CameraLook);
+    if (IsFlying()) Ship->SetActorLocationAndRotation(GetActorLocation(),Hull);
+}
+
 void AVolcanicFieldPilot::BeginPlay()
 {
     Super::BeginPlay();
@@ -382,12 +410,10 @@ void AVolcanicFieldPilot::BeginPlay()
     bFlying = true;
     const FVector Start = AVolcanicFieldScene::SitePosition(27400.,3800.,3000.);
     const FVector Crown = AVolcanicFieldScene::SitePosition(27400.,15350.,0.);
-    const FVector Up = Start.GetSafeNormal();
-    Heading = FVector::VectorPlaneProject(Crown - Start, Up).GetSafeNormal();
-    Pitch = FMath::RadiansToDegrees(FMath::Asin((Crown - Start).GetSafeNormal().Dot(Up)));
-    SetActorLocationAndRotation(Start, FRotationMatrix::MakeFromZX(Up,Heading).Rotator());
-    Ship->SetActorLocationAndRotation(Start, GetActorRotation());
+    StageView(Start,Crown);
+#if !__has_include("../SurveyVessel.h")
     Ship->SetActorHiddenInGame(true);
+#endif
     MarkPosition(TEXT("Volcanic field / mesa crown"), Crown, TEXT("Volcanic field fixture"));
 }
 
