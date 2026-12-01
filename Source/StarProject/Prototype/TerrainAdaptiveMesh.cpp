@@ -15,8 +15,9 @@ struct FLeaf
 class FBuilder
 {
 public:
-    FBuilder(TFunctionRef<FSample(FIntVector)> InSample, int32 InLevels, double InError)
-        : Sample(InSample), Levels(InLevels), ErrorCm(InError) {}
+    FBuilder(TFunctionRef<FSample(FIntVector)> InSample, int32 InLevels, double InError, double InScarpError)
+        : Sample(InSample), Levels(InLevels + (InLevels == MaxDepth && InScarpError > 0.)),
+          ErrorCm(InError), ScarpErrorCm(InScarpError) {}
 
     FMesh Run(TConstArrayView<FPatch> Patches)
     {
@@ -71,8 +72,9 @@ private:
         const int32 Span = CellSpan >> Leaf.Depth;
         const FIntVector A = Leaf.Origin, U = Patch.AxisX * Span, V = Patch.AxisY * Span;
         const FIntVector B = A + U, C = A + V, D = B + V;
-        if (Leaf.Depth < Levels && (MidError(A,B) > ErrorCm || MidError(B,D) > ErrorCm
-            || MidError(D,C) > ErrorCm || MidError(C,A) > ErrorCm || MidError(B,C) > ErrorCm))
+        const double Limit = Leaf.Depth == MaxDepth ? ScarpErrorCm : ErrorCm;
+        if (Leaf.Depth < Levels && (MidError(A,B) > Limit || MidError(B,D) > Limit
+            || MidError(D,C) > Limit || MidError(C,A) > Limit || MidError(B,C) > Limit))
         {
             const uint8 Depth = Leaf.Depth + 1;
             Divide(Patch, {A, Leaf.Cell, Depth}, Out);
@@ -148,6 +150,7 @@ private:
     TFunctionRef<FSample(FIntVector)> Sample;
     int32 Levels;
     double ErrorCm;
+    double ScarpErrorCm;
     TMap<FIntVector, FSample> Samples;
     TSet<FIntVector> Corners;
     TMap<FIntVector, int32> ByPoint;
@@ -155,9 +158,10 @@ private:
 };
 }
 
-FMesh Build(TConstArrayView<FPatch> Patches, TFunctionRef<FSample(FIntVector)> Sample, int32 Levels, double ErrorCm)
+FMesh Build(TConstArrayView<FPatch> Patches, TFunctionRef<FSample(FIntVector)> Sample, int32 Levels,
+    double ErrorCm, double ScarpErrorCm)
 {
-    return FBuilder(Sample, FMath::Clamp(Levels, 0, MaxDepth), FMath::Max(0., ErrorCm)).Run(Patches);
+    return FBuilder(Sample, FMath::Clamp(Levels, 0, MaxDepth), FMath::Max(0., ErrorCm), ScarpErrorCm).Run(Patches);
 }
 
 void CreateSection(const FMesh& Mesh, int32 Section, UProceduralMeshComponent& Component)

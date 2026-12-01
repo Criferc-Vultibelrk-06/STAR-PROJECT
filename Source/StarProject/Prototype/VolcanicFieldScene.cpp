@@ -360,7 +360,9 @@ FVector2D AVolcanicFieldScene::WalkStartEN()
 {
     using namespace VolcanicField;
     const double PlannedEast = MesaEN.X + .5 * DemoPlanet(0).Regions[0].SizeMeters + ApronM;
-    static const double East = FMath::Max3(PlannedEast, EasternCrossing(0.), WalkEndEN().X + ApronM) + 8.;
+    // A one-millimetre threshold ignores cancellation residue in a rounded
+    // piecewise-linear art profile long after its apron reaches the native plain.
+    static const double East = FMath::Max3(PlannedEast, EasternCrossing(.001), WalkEndEN().X + ApronM) + 8.;
     return {East, MesaEN.Y};
 }
 
