@@ -160,6 +160,37 @@ struct FPilotControls
     }
 };
 
+// The one-piece vessel includes the four skid soles in the hull sections. Use
+// the area-weighted centre of the rendered bottom faces in each hull quadrant.
+void AppendHullFeet(UProceduralMeshComponent& Hull, TArray<FVector>& Feet)
+{
+    const double Bottom = Hull.CalcBounds(FTransform::Identity).GetBox().Min.Z;
+    FVector WeightedCenters[4] = {FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector};
+    double Areas[4] = {};
+    for (int32 I = 0; I < Hull.GetNumSections(); ++I)
+    {
+        const FProcMeshSection* Section = Hull.GetProcMeshSection(I);
+        if (!Section || !Hull.IsMeshSectionVisible(I)) continue;
+        for (int32 T = 0; T < Section->ProcIndexBuffer.Num(); T += 3)
+        {
+            const auto& Vertices = Section->ProcVertexBuffer;
+            const auto& Indices = Section->ProcIndexBuffer;
+            const FVector A = Vertices[Indices[T]].Position;
+            const FVector B = Vertices[Indices[T+1]].Position;
+            const FVector C = Vertices[Indices[T+2]].Position;
+            if (FMath::Max3(A.Z, B.Z, C.Z) > Bottom + .01) continue;
+            const FVector Center = (A+B+C) / 3.;
+            const double Area = .5 * FMath::Abs(FVector::CrossProduct(B-A, C-A).Z);
+            const int32 Quadrant = (Center.X > 0. ? 1 : 0) + (Center.Y > 0. ? 2 : 0);
+            WeightedCenters[Quadrant] += Area * Center;
+            Areas[Quadrant] += Area;
+        }
+    }
+    for (int32 I = 0; I < 4; ++I)
+        if (Areas[I] > 0.)
+            Feet.Add(Hull.GetComponentTransform().TransformPosition(WeightedCenters[I] / Areas[I]));
+}
+
 bool Land(FAutomationTestBase& Test, FPilotControls& Controls, AActor& Ship, AVolcanicFieldScene& Field,
     const TCHAR* Label, const FVector2D& EN)
 {
@@ -180,18 +211,25 @@ bool Land(FAutomationTestBase& Test, FPilotControls& Controls, AActor& Ship, AVo
 
     // Use the real vessel's mesh transforms and lower faces to locate the four feet.
     const FVector Up = Ship.GetActorLocation().GetSafeNormal();
-    int32 Feet = 0;
     double WorstFootGap = 0., WorstFacetError = 0.;
-    TInlineComponentArray<UStaticMeshComponent*> Pieces(&Ship);
-    for (UStaticMeshComponent* Piece : Pieces)
+    TArray<FVector> Feet;
+    if (auto* Hull = FindObjectFast<UProceduralMeshComponent>(&Ship, TEXT("SurveyVesselHull")))
+        AppendHullFeet(*Hull, Feet);
+    else
     {
-        if (!Test.TestTrue(TEXT("The ship assembly contains a loaded physical-size mesh"), Piece->GetStaticMesh() != nullptr)) return false;
-        FVector Min, Max;
-        Piece->GetLocalBounds(Min, Max);
-        const FVector Foot = Piece->GetComponentTransform().TransformPosition(
-            FVector((Min.X + Max.X) * .5, (Min.Y + Max.Y) * .5, Min.Z));
-        if ((Ship.GetActorLocation() - Foot).Dot(Up) < 200.) continue;
-        ++Feet;
+        TInlineComponentArray<UStaticMeshComponent*> Pieces(&Ship);
+        for (UStaticMeshComponent* Piece : Pieces)
+        {
+            if (!Test.TestTrue(TEXT("The ship assembly contains a loaded physical-size mesh"), Piece->GetStaticMesh() != nullptr)) return false;
+            FVector Min, Max;
+            Piece->GetLocalBounds(Min, Max);
+            const FVector Foot = Piece->GetComponentTransform().TransformPosition(
+                FVector((Min.X + Max.X) * .5, (Min.Y + Max.Y) * .5, Min.Z));
+            if ((Ship.GetActorLocation() - Foot).Dot(Up) >= 200.) Feet.Add(Foot);
+        }
+    }
+    for (const FVector& Foot : Feet)
+    {
         double Radius = 0., Error = 0.;
         if (!Test.TestTrue(TEXT("A ship foot overlaps a visible field facet and its actual collider"),
             MeasureFacet(Field, Foot, Radius, Error))) return false;
@@ -203,8 +241,8 @@ bool Land(FAutomationTestBase& Test, FPilotControls& Controls, AActor& Ship, AVo
         WorstFacetError = FMath::Max(WorstFacetError, Error);
     }
     Test.AddInfo(FString::Printf(TEXT("%s: descended from %.2f m clearance, %d feet, maximum foot/facet gap %.3f cm, facet/collision error %.3f cm"),
-        Label, Before * .01, Feet, WorstFootGap, WorstFacetError));
-    const bool RealFeet = Test.TestEqual(TEXT("Four distinct production skid bottoms sampled"), Feet, 4);
+        Label, Before * .01, Feet.Num(), WorstFootGap, WorstFacetError));
+    const bool RealFeet = Test.TestEqual(TEXT("Four distinct production skid bottoms sampled"), Feet.Num(), 4);
     const bool FeetContact = Test.TestTrue(TEXT("Every skid bottom rests within 2 cm of its own visible facet"),
         WorstFootGap <= ContactToleranceCm);
     const bool MatchesMesh = Test.TestTrue(TEXT("Each skid probe's collider matches its visible facet within 2 cm"),
