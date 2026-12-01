@@ -191,8 +191,9 @@ bool FTerrainGroupRefinementTest::RunTest(const FString&)
     const double HalfWidth = .5 * Site.SizeMeters * Site.DemoCmPerMeter / Planet.RadiusCm;
     const double TargetRadius = Planet.RadiusCm + .5 * Site.ReliefMeters * Site.DemoCmPerMeter;
     double SumSquared[2] = {}, Worst[2] = {}, WorstBearing = 0.;
+    constexpr int32 BearingCount = 360;
     int32 Valid = 0;
-    for (int32 I = 0; I < 360; ++I)
+    for (int32 I = 0; I < BearingCount; ++I)
     {
         const double Angle = FMath::DegreesToRadians(double(I));
         const FVector Tangent = Site.Across * FMath::Cos(Angle) + Site.Along * FMath::Sin(Angle);
@@ -228,8 +229,8 @@ bool FTerrainGroupRefinementTest::RunTest(const FString&)
     }
     if (!TestTrue(TEXT("At least a quadrant of isolated Cinder scarp is measured"), Valid >= 90)) return false;
     const double CoarseRms = FMath::Sqrt(SumSquared[0]/Valid), FineRms = FMath::Sqrt(SumSquared[1]/Valid);
-    AddInfo(FString::Printf(TEXT("Cinder site 0 +Y face half-relief contour, %d matched bearings: coarse RMS %.4f cm, max %.4f cm at %.0f degrees from Across toward Along; refined RMS %.4f cm, max %.4f cm"),
-        Valid, CoarseRms, Worst[0], WorstBearing, FineRms, Worst[1]));
+    AddInfo(FString::Printf(TEXT("Cinder site 0 +Y face half-relief contour, %d of %d matched bearings: coarse RMS %.4f cm, max %.4f cm at %.0f degrees from Across toward Along; refined RMS %.4f cm, max %.4f cm"),
+        Valid, BearingCount, CoarseRms, Worst[0], WorstBearing, FineRms, Worst[1]));
     TestTrue(TEXT("Adaptive triangles at least halve RMS contour error on identical bearings"), FineRms < .5 * CoarseRms);
 
     TMap<FIntVector, const FVertex*> FineVertices;
