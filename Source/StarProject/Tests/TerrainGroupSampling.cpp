@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/TerrainGroups.h"
+#include "../Prototype/TerrainGroupSphere.h"
 
 namespace
 {
@@ -33,9 +34,64 @@ namespace
         return true;
     }
 
+    // Reads the first scarp met walking outward from Start along Direction, in metres,
+    // on a copy of the planet where the site has no competitors.
+    struct FScarpReading
+    {
+        double Crown = 0., TopHalfWidth = 0., MaxSlope = 0.;
+        int32 Benches = 0;
+        bool bTalusBreak = false;
+    };
+
+    FScarpReading ReadScarp(const FPlanet& P, const FRegion& Site, double StartFraction, double Direction)
+    {
+        const double MetersToRadians = Site.DemoCmPerMeter / P.RadiusCm;
+        const auto Height = [&](double Meters)
+        {
+            const double X = Meters * MetersToRadians;
+            const FVector3d N = FMath::Cos(X) * Site.Center + FMath::Sin(X) * Site.Across;
+            return Sample(P, N).HeightCm / Site.DemoCmPerMeter;
+        };
+        constexpr double Step = 2.;
+        const double Start = StartFraction * .5 * Site.SizeMeters;
+        FScarpReading Read;
+        Read.Crown = Height(Start);
+        double Previous = Read.Crown, FlatRun = 0., TalusRun = 0.;
+        bool bAfterCliff = false, bTopFound = false, bLeftCrown = false;
+        for (double D = Step; D < .55 * Site.SizeMeters; D += Step)
+        {
+            const double H = Height(Start + Direction * D);
+            const double Degrees = FMath::RadiansToDegrees(FMath::Atan((Previous - H) / Step));
+            Previous = H;
+            if (!bTopFound && H < .97 * Read.Crown)
+            {
+                Read.TopHalfWidth = D;
+                bTopFound = true;
+            }
+            if (Degrees < -1. || (bLeftCrown && H < .02 * Read.Crown))
+                break; // uphill onto another form, or down on the plain
+            Read.MaxSlope = FMath::Max(Read.MaxSlope, Degrees);
+            if (Degrees > 45.)
+            {
+                if (bAfterCliff && FlatRun >= 6.)
+                    ++Read.Benches;
+                bAfterCliff = bLeftCrown = true;
+                FlatRun = TalusRun = 0.;
+            }
+            else if (bAfterCliff && Degrees < 12.)
+                FlatRun += Step;
+            else if (bAfterCliff && Degrees > 26. && Degrees < 40. && FlatRun == 0.)
+            {
+                TalusRun += Step;
+                Read.bTalusBreak |= TalusRun >= 20.;
+            }
+        }
+        return Read;
+    }
+
     // Keep the actual feature record and move its competitors away when measuring
     // its authored section. Boundary tests below use the complete unmodified planet.
-    bool CheckVariantShape(FPlanet P, int32 SiteIndex)
+    bool CheckVariantShape(FPlanet P, int32 SiteIndex, FAutomationTestBase& Test)
     {
         const FRegion& Site = P.Regions[SiteIndex];
         for (int32 I = 0; I < RegionCount; ++I)
@@ -56,11 +112,30 @@ namespace
                 ? FMath::IsNearlyEqual(Center, -.20 * Site.SizeMeters, .001) && Floor > Center
                 : Center > Floor + .50 * Site.ReliefMeters && Floor < -.95 * Site.ReliefMeters);
         }
-        const bool bFlatCrown = FMath::IsNearlyEqual(Center, Section(.06), .01);
-        const bool bBenches = Section(.45) > Section(.69) && Section(.69) > Section(.91);
-        const double EdgeAsymmetry = FMath::Abs(Section(-.95) - Section(.95));
-        return bFlatCrown && bBenches && (Site.Variant == EVariant::Plateau
-            ? EdgeAsymmetry > .03 * Site.ReliefMeters : EdgeAsymmetry < .01);
+        // A plateau's table sits behind the site centre (TerrainGroups.cpp, PlateauCenter).
+        const bool bPlateau = Site.Variant == EVariant::Plateau;
+        const double Origin = bPlateau ? -.25 : 0.;
+        const FScarpReading Front = ReadScarp(P, Site, Origin, 1.);
+        const bool bFlatCrown = FMath::IsNearlyEqual(Front.Crown, Site.ReliefMeters, .01)
+            && FMath::IsNearlyEqual(Section(Origin), Section(Origin + .02), .01);
+        bool bShape = bFlatCrown && Front.Benches >= 2 && Front.bTalusBreak && Front.MaxSlope > 60.;
+        FString Extra;
+        if (bPlateau)
+        {
+            const FScarpReading Back = ReadScarp(P, Site, Origin, -1.);
+            bShape &= Back.MaxSlope < 30.;
+            Extra = FString::Printf(TEXT(", graded back %.0f deg"), Back.MaxSlope);
+        }
+        else if (Site.Variant == EVariant::Butte)
+        {
+            bShape &= 2. * Front.TopHalfWidth < Site.ReliefMeters;
+            Extra = FString::Printf(TEXT(", top %.0f m wide"), 2. * Front.TopHalfWidth);
+        }
+        if (!bShape)
+            Test.AddError(FString::Printf(TEXT("%s site %d: crown %.1f of %.1f m, %d benches, talus break %d, steepest %.0f deg%s"),
+                VariantName(Site.Variant), SiteIndex, Front.Crown, Site.ReliefMeters, Front.Benches,
+                Front.bTalusBreak, Front.MaxSlope, *Extra));
+        return bShape;
     }
 }
 
@@ -119,14 +194,36 @@ bool FTerrainGroupSampling::RunTest(const FString&)
             ++Counts[static_cast<int32>(Region.Family)];
             const FSample Site = Sample(P, Region.Center);
             bSiteProfiles &= Site.Family == Region.Family && Site.Variant == Region.Variant &&
-                Site.DominantWeight == 1.f && CheckVariantShape(P, I);
+                Site.DominantWeight == 1.f && CheckVariantShape(P, I, *this);
             VariantMask |= 1u << static_cast<uint8>(Region.Variant);
         }
         for (int32 F = 0; F < FamilyCount; ++F)
             TestEqual(FString::Printf(TEXT("Sphere %d site count for %s"), Index, FamilyName(static_cast<EFamily>(F))),
                 Counts[F], ExpectedCounts[Index][F]);
         TestTrue(TEXT("Volcanic crowns and scarp benches, crater rims, bowls and peaks match their variants"), bSiteProfiles);
-        TestEqual(TEXT("Both variants of each family are represented"), VariantMask, 15u);
+        TestEqual(TEXT("Every variant of each family is represented"), VariantMask, 31u);
+        // What the surface sampler must keep on tableland scarps, against the exhibit's spacing.
+        double Bench = TNumericLimits<double>::Max(), Cliff = Bench, Band = 0., Spacing = 0.;
+        for (const FRegion& R : P.Regions)
+            if (R.Family == EFamily::VolcanicTableland)
+            {
+                const FScarpExtent Extent = ScarpExtent(R, P.Body);
+                Bench = FMath::Min(Bench, Extent.NarrowestBenchMeters);
+                Cliff = FMath::Min(Cliff, Extent.NarrowestCliffRunMeters);
+                Band = FMath::Max(Band, Extent.ScarpBandMeters);
+                Spacing = FMath::Max(Spacing, 2. * P.RadiusCm / ATerrainGroupSphere::CellsPerFace / R.DemoCmPerMeter);
+                TestTrue(TEXT("Scarp extents are positive"), Extent.NarrowestBenchMeters > 0. && Extent.NarrowestCliffRunMeters > 0.);
+            }
+        AddInfo(FString::Printf(TEXT("Sphere %d scarps: narrowest bench %.1f m, narrowest cliff run %.1f m, widest cliff band %.0f m; exhibit vertex spacing up to %.0f m at feature scale"),
+            Index, Bench, Cliff, Band, Spacing));
+        for (int32 I = 0; I < RegionCount; ++I)
+        {
+            const FRegion& R = P.Regions[I];
+            if (R.Family == EFamily::VolcanicTableland)
+                AddInfo(FString::Printf(TEXT("Sphere %d site %d %s: centre (%.9f, %.9f, %.9f), across (%.9f, %.9f, %.9f), size %.0f m, relief %.0f m"),
+                    Index, I, VariantName(R.Variant), R.Center.X, R.Center.Y, R.Center.Z,
+                    R.Across.X, R.Across.Y, R.Across.Z, R.SizeMeters, R.ReliefMeters));
+        }
 
         bool bPair = false, bTriple = false;
         for (int32 I = 0; I < RegionCount; ++I)
