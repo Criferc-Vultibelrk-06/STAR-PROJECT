@@ -1,9 +1,9 @@
-"""Build the single opaque material used only on fractional-coverage field triangles.
+"""Build the opaque pure-volcanic and mixed-apron materials for the full-scale Meridian fixture.
 
-The two pure endpoints bind their original materials directly. In the mixed apron,
-vertex RGB supplies Claude's rock/cover/ejecta and A supplies volcanic coverage.
-UV0.rg and UV1.r preserve the original native albedo independently of those weights.
+Both use the donor cliff/talus shader and one physically scaled fine-detail filter. Pure native
+triangles retain M_Regolith. The mixed section separately preserves its native albedo in UV0/1.
 """
+from pathlib import Path
 import unreal as ue
 
 assets = ue.EditorAssetLibrary
@@ -102,11 +102,43 @@ def build():
     return m
 
 
+
+def bind_fixture_material(material, source_path, path, mixed):
+    base_color = edit.get_material_property_input_node(material, prop.MP_BASE_COLOR)
+    surface = edit.get_inputs_for_material_expression(material, base_color)[1] if mixed else base_color
+    assert isinstance(surface,ue.MaterialExpressionCustom)
+    donor = ue.load_asset(authored)
+    source_node = edit.get_material_property_input_node(donor,prop.MP_BASE_COLOR)
+    source = source_node.get_editor_property("code")
+    anchor = "// Large-scale variation"
+    assert source.count(anchor)==1
+    detail_code = (Path(__file__).parent/"SurfaceShaders"/"VolcanicFieldFilter.ush").read_text(encoding="utf-8-sig")
+    code = source.replace(anchor,detail_code+"\n"+anchor)
+    inputs = list(surface.get_editor_property("inputs"))
+    names = [str(pin.get_editor_property("input_name")) for pin in inputs]
+    if "FieldDetail" not in names:
+        pin=ue.CustomInput()
+        pin.set_editor_property("input_name","FieldDetail")
+        surface.set_editor_property("inputs",inputs+[pin])
+        param=edit.create_material_expression(material,ue.MaterialExpressionVectorParameter,-750,860)
+        param.set_editor_property("parameter_name","FieldDetail")
+        param.set_editor_property("group","Field")
+        # Original fine texture up to 20 tile widths, fully averaged by 64.
+        param.set_editor_property("default_value",ue.LinearColor(20.,64.,0.,0.))
+        connect(param,"RGBA",surface,"FieldDetail")
+    surface.set_editor_property("code",code)
+    edit.recompile_material(material)
+    assert assets.save_loaded_asset(material,False)
+    instance = ue.load_asset(path) if assets.does_asset_exist(path) else assets.duplicate_asset(source_path,path)
+    assert instance
+    edit.set_material_instance_parent(instance,material)
+    edit.update_material_instance(instance)
+    assert assets.save_loaded_asset(instance,False)
+    assert instance.get_blend_mode()==ue.BlendMode.BLEND_OPAQUE
+
 material = ue.load_asset(mat_path) if assets.does_asset_exist(mat_path) else build()
-instance = ue.load_asset(mi_path) if assets.does_asset_exist(mi_path) else assets.duplicate_asset(source_mi,mi_path)
-assert material and instance
-edit.set_material_instance_parent(instance, material)
-edit.update_material_instance(instance)
-assert assets.save_loaded_asset(instance,False)
-assert instance.get_blend_mode() == ue.BlendMode.BLEND_OPAQUE
-ue.log("VOLCANIC_FIELD_OPAQUE_APRON_BUILT")
+bind_fixture_material(material,source_mi,mi_path,True)
+pure_path = out + "/M_VolcanicField"
+pure = ue.load_asset(pure_path) if assets.does_asset_exist(pure_path) else assets.duplicate_asset(authored,pure_path)
+bind_fixture_material(pure,source_mi,out + "/MI_VolcanicField_Meridian",False)
+ue.log("VOLCANIC_FIELD_DISTANCE_MATERIALS_BUILT")

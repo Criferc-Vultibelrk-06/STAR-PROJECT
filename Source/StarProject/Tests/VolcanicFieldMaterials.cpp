@@ -35,8 +35,8 @@ bool FVolcanicFieldMaterials::RunTest(const FString&)
         auto* Regolith = Mesh->GetMaterial(1);
         auto* Apron = Mesh->GetMaterial(2);
         if (!TestTrue(TEXT("All three disjoint surfaces are present"),Volcanic && Stock && Mixed && Authored && Regolith && Apron)) return false;
-        TestEqual(TEXT("Fully volcanic triangles use Claude's original Meridian instance"),Authored->GetPathName(),
-            FString(TEXT("/Game/Survey/Volcanic/MI_VolcanicSurface_Meridian.MI_VolcanicSurface_Meridian")));
+        TestEqual(TEXT("Fully volcanic triangles use the full-scale Meridian detail filter"),Authored->GetPathName(),
+            FString(TEXT("/Game/Prototype/VolcanicField/MI_VolcanicField_Meridian.MI_VolcanicField_Meridian")));
         TestEqual(TEXT("Mixed triangles use the single blended apron"),Apron->GetName(),FString(TEXT("MI_VolcanicApron_Meridian")));
         TestEqual(TEXT("Stock planet material at zero coverage"),Regolith->GetPathName(),FString(TEXT("/Game/Survey/M_Regolith.M_Regolith")));
         TestTrue(TEXT("All surface materials render opaque"),Authored->GetBlendMode()==BLEND_Opaque &&
@@ -46,6 +46,11 @@ bool FVolcanicFieldMaterials::RunTest(const FString&)
         TestTrue(TEXT("Untouched native geometry uses stock vertex-color layout"),!Stock->ProcVertexBuffer.IsEmpty() &&
             !Stock->ProcVertexBuffer.ContainsByPredicate([](const FProcMeshVertex& V)
             { return V.UV0!=FVector2D::ZeroVector || V.UV1!=FVector2D::ZeroVector || V.Color.R==0; }));
+        FLinearColor RockFilter, ApronFilter;
+        TestTrue(TEXT("Both graphs apply the same physical distance range in tile widths"),
+            Authored->GetVectorParameterValue(FName(TEXT("FieldDetail")),RockFilter) &&
+            Apron->GetVectorParameterValue(FName(TEXT("FieldDetail")),ApronFilter) &&
+            RockFilter.Equals(FLinearColor(20.f,64.f,0.f,0.f)) && RockFilter.Equals(ApronFilter));
         const TCHAR* Params[][2] = {{TEXT("SideRock"),TEXT("BasaltSide")},{TEXT("TopRock"),TEXT("BasaltTop")},
             {TEXT("Talus"),TEXT("Rubble")},{TEXT("Cover"),TEXT("Dust")}};
         for (const auto& Pair : Params)

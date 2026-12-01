@@ -256,7 +256,7 @@ AVolcanicFieldScene::AVolcanicFieldScene()
     NearField = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("VolcanicFieldNear"));
     FarField = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("VolcanicFieldFar"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-        TEXT("/Game/Survey/Volcanic/MI_VolcanicSurface_Meridian"));
+        TEXT("/Game/Prototype/VolcanicField/MI_VolcanicField_Meridian"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Apron(
         TEXT("/Game/Prototype/VolcanicField/MI_VolcanicApron_Meridian"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> StockRegolith(TEXT("/Game/Survey/M_Regolith"));
