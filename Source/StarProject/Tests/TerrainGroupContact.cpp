@@ -21,12 +21,14 @@ struct FLandingSite
     TerrainGroups::FSample Sample;
 };
 
-bool IsChunkEdge(int32 A, int32 B)
+uint8 CubeFaceMask(const FVector& Position)
 {
-    constexpr int32 Cells = ATerrainGroupSphere::CellsPerFace, VerticesPerEdge = Cells + 1;
-    const int32 AX = A % VerticesPerEdge, AY = A / VerticesPerEdge;
-    return (AX == B % VerticesPerEdge && (AX == 0 || AX == Cells))
-        || (AY == B / VerticesPerEdge && (AY == 0 || AY == Cells));
+    const double Maximum = Position.GetAbsMax();
+    uint8 Mask = 0;
+    for (int32 Axis = 0; Axis < 3; ++Axis)
+        if (FMath::IsNearlyEqual(FMath::Abs(Position[Axis]), Maximum, .001))
+            Mask |= 1 << (2 * Axis + (Position[Axis] > 0.));
+    return Mask;
 }
 
 // Search the actual section indices. The two probe triangles must share an entire
@@ -44,11 +46,16 @@ bool FindBlendedSeam(ATerrainGroupSphere& Sphere, FLandingSite (&Sites)[2])
         if (!Section || !Section->bSectionVisible || !Section->bEnableCollision) continue;
         const auto& Indices = Section->ProcIndexBuffer;
         const auto& Vertices = Section->ProcVertexBuffer;
+        TArray<uint8> Masks;
+        Masks.Reserve(Vertices.Num());
+        for (const auto& Vertex : Vertices)
+            Masks.Add(CubeFaceMask(Vertex.Position));
         for (int32 Tri = 0; Tri < Indices.Num(); Tri += 3)
             for (int32 Side = 0; Side < 3; ++Side)
             {
                 const int32 I = Indices[Tri + Side], J = Indices[Tri + (Side + 1) % 3];
-                if (!IsChunkEdge(I, J)) continue;
+                const uint8 SharedFaces = Masks[I] & Masks[J];
+                if ((SharedFaces & (SharedFaces - 1)) == 0) continue;
                 const FVector A = Vertices[I].Position, B = Vertices[J].Position;
                 const FVector C = Vertices[Indices[Tri + (Side + 2) % 3]].Position;
                 const FVector Center = (A + B + C) / 3., Mid = (A + B) * .5;
