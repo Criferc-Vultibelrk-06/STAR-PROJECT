@@ -6,7 +6,7 @@ One reusable terrain material, `/Game/Survey/Volcanic/M_VolcanicSurface`, with t
 
 The visual baseline is the tableland art pass (PR #6, `Docs/TablelandArtPass.md`).
 
-**Evidence status: preview evidence.** No full-scale scene combining #6 and #7 existed when this was tested; Codex owns that integration. The views below come from a standalone, real-scale cliff-and-talus preview (`AVolcanicMaterialPreview`). They are not captures of the production terrain or of #7's `VolcanicFieldScene`.
+**Evidence status: preview evidence.** No full-scale scene combining #6, #7 and #8 existed when this was tested (pass 2 included); Codex owns that integration. The views below come from a standalone, real-scale cliff-and-talus preview (`AVolcanicMaterialPreview`). They are not captures of the production terrain or of #7's `VolcanicFieldScene`.
 
 ## Tested revision
 
@@ -16,6 +16,7 @@ The visual baseline is the tableland art pass (PR #6, `Docs/TablelandArtPass.md`
 | Engine | UE 5.8.4, CL 58902052, Win64 Development Editor, D3D12 SM5 offscreen (Intel Arc) |
 | Build | clean unity build of this branch, with `1bdb6df` (route PR #2's name-clash fix for `main`) applied locally and not committed |
 | Shader | 532 pixel-shader instructions, 7 samplers, 12 texture samples per pixel (3 layers × 3 projections, one extra rock sample for the planar debug blend, 2 macro samples) |
+| Pass 2 | Same base and build setup. Upstream `main` has since moved to `4eb38b3`, which builds without unity, so the local fix is only needed on the older base |
 
 ## Matched views
 
@@ -34,7 +35,7 @@ Both bodies use the same mesa footprint, cameras, sun (28° elevation), sky and 
 What the views show:
 - **Overview:** colour zoning follows the landform on both bodies. Meridian: ochre crown and apron, dark cliff tiers, dusty talus band. Cinder: dark crown and cliffs over red scoria, with a narrower talus.
 - **Cliff to talus:** the break is sharp on both bodies. Columnar jointing stands upright on the cliff. Angular rubble covers the talus, with dust (Meridian) or scoria (Cinder) in the gaps between blocks.
-- **Shade:** on Meridian, the dusted benches read clearly as light ledges between the dark tiers. On Cinder they barely separate from the cliffs. PR #6's weights mark Cinder benches as 90% rock, so they take the same dark basalt; only the glassy highlights on their edges show. See "Findings".
+- **Shade:** on Meridian, the dusted benches read as light ledges between the dark tiers. Since pass 2, Cinder's benches read as red scoria ledges between dark basalt tiers.
 - **Projection:** with tangent-frame triplanar projection, the columns stay vertical and keep the same physical size on every cliff. Forcing top-down projection (`Mode.y = 1`, debug only) smears them into vertical streaks. The difference is clearest on Cinder.
 - **Slope-only mode** (`Mode.x = 0`) is for meshes whose vertex colour isn't terrain weights. It matches the weighted look, except that rock on flat crowns (Cinder) needs the weights.
 
@@ -65,7 +66,7 @@ How the layers are chosen (`Tools/SurfaceShaders/Volcanic.ush`):
 | Instance | Tiles (m) | Slopes (°) | Blend | Rock / talus / cover tints (linear) | Roughness offset |
 | --- | --- | --- | --- | --- | --- |
 | Meridian | 6, 4, 3, macro 90 | 18, 30, 42, 55 | .8, .55, .3, 1 | (.045, .04, .037)–(.075, .063, .054) / (.27, .2, .14) / (.61, .365, .15)–(.5, .3, .13) | 0, 0, +.02 |
-| Cinder | 6, 4, 2.5, macro 70 | 26, 31, 45, 52 | .45, .2, .12, 1.25 | (.03, .027, .03)–(.055, .04, .038) / (.075, .045, .04) / (.37, .095, .044)–(.25, .065, .035) | −.3, −.1, 0 |
+| Cinder | 6, 4, 2.5, macro 70 | 26, 31, 45, 52 | .45, .2, .12, 1.25 | (.03, .027, .03)–(.055, .04, .038) / (.075, .045, .04) / (.37, .095, .044)–(.25, .065, .035) | −.15 (pass 2; was −.3), −.1, 0 |
 
 The cover colours are PR #6's body cover colours. The Cinder rock's roughness offset gives the young flows their glassy sheen.
 
@@ -95,21 +96,42 @@ Each pixel is 2.4–5.9 mm. Fine normals fade where a pixel covers more than 4�
 4. **Mesh requirements:** smooth vertex normals across cliff edges. No UVs or tangents are needed.
 5. Rebuild the assets with `Tools/BuildVolcanicSurfaceMaterial.py` (after `Generate.py`) in the full editor. Capture with `Tools/CaptureVolcanicMaterial.py` on `/Engine/Maps/Entry`. PNGs go to `Saved/VolcanicMaterialCaptures`.
 
+## Pass 2: Cinder benches in shade, rim breakup
+
+The two findings from the first pass are fixed in the profile (PR #6) and mirrored in the preview:
+- **Cinder benches in shade:** PR #6's Cinder scarp-band rock floor drops from .90 to .30, so the material's bench-dust threshold (`Blend.x` .45) puts red scoria on the benches. Cliffs stay basalt by slope, and crowns keep .62 dark rock.
+- **Plane walls and a straight cliff foot:** PR #6 adds a seeded rim breakup (`Source/StarProject/Prototype/ScarpBreakup.h`): a meander, faceted buttresses and gullies that cut deepest into the caprock and run out as talus chutes. The preview includes the same file unchanged, so it shows what the terrain does.
+- **One material input change:** Cinder's rock roughness offset goes from −.3 to −.15. With the new buttress facets, the old value flashed like metal; −.15 keeps a glassy sheen.
+
+The preview mesh is now dense across the scarps the cameras face (1 m on Cinder, 1.5 m on Meridian), so gullies and buttresses resolve.
+
+![Rim breakup, before and after](Images/VolcanicSurfaceMaterial/Pass2/Overview.jpg)
+
+![Cliff to talus, before and after](Images/VolcanicSurfaceMaterial/Pass2/CliffTalus.jpg)
+
+![Shaded scarp, before and after](Images/VolcanicSurfaceMaterial/Pass2/ShadeBenches.jpg)
+
+![Caprock cliff from the first bench, before and after](Images/VolcanicSurfaceMaterial/Pass2/Cliff.jpg)
+
+Shaded-scarp check, measured as row luminance in the +2.5 EV shade view (tone-mapped linear, ×1000):
+- **Cinder bench rows:** 100–128, against 5–9 for the cliff rows between them. Before pass 2 the benches were dark basalt, lifted only by a glossy edge highlight (29–74).
+- **Meridian bench rows:** about 520, against 30–45 for the cliffs, as before.
+
 ## Findings
 
-For PR #6 (landform profiles and weights; art side):
-- **Cinder benches don't read in shade.** Cinder band rock weight is .9, crowns .62. Raising the Cinder instance's bench-dust threshold (`Blend.x`) to about .75 would let scoria settle on the benches. It would also turn Cinder crowns to scoria, unless the band weight drops below the crown weight in #6.
-- **The art-pass section is geometrically regular** at real scale: plane cliff walls and a straight cliff-to-talus line. The material can't hide this in the overview. Gullies, buttresses or tier-height variation along the scarp would help; that's landform work for #6, not material work.
+For PR #6 (landform and weights): the first pass's two findings are fixed (see Pass 2). At close range the cliff foot is still cleaner than a real scarp. Rock dressing at the cliff foot (the brief's V3 scatter) would break it further; that's scatter work, not profile or material.
 
 For Codex (integration): no geometry or mesh issue was found in Codex's terrain, because #7's scene was not run with these materials. The one integration requirement is the vertex-colour contract above: #7 currently writes colours, not weights.
 
-Preview only: comb-like aliasing at the preview mesa's rounded corners comes from the preview grid, which isn't aligned to the corner arcs. It isn't terrain geometry.
+Preview only: comb-like aliasing at the preview mesa's rounded corners comes from the preview grid, which isn't aligned to the corner arcs. It isn't terrain geometry. The long sides are sampled at 2.5-3 m, so they're only fit for distant views.
 
 ## Capture setup notes
 
 - **Sun:** a single 10 lux sun with 5 km cascaded shadows.
 - **Sky:** a shadowless hemisphere of five directional lights, giving about 18% of the sun on level ground and 4–7% on cliffs. The `SkyLight` proved unreliable in offscreen scene captures, so these lights stand in for it.
-- **Exposure:** manual, fixed for both bodies. Shade views are exposed 2 EV brighter, the same for both.
+- **Exposure:** manual, fixed for both bodies. Shade views are exposed 2.5 EV brighter, the same for both. These captures ignore the exposure bias, so the script scales every light by 2^2.5 instead, which is equivalent before tone mapping.
+- **Sky tint:** the hemisphere lights are a near-neutral cool (.88, .93, 1).
+- **Framing:** the close views find the actual cliff foot and first bench on the surface, because the rim breakup moves them. The cliff view uses a line where the first bench has its typical width, clear of gullies.
 - **Rendering path:** Lumen is replaced by the standard path inside the captures.
 
 None of these settings are saved into a level or into the material assets.

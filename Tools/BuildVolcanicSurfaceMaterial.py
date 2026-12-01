@@ -165,7 +165,7 @@ looks = {
             'Slopes': (26., 31., 45., 52.),     # short, sharp talus transition
             'Blend': (.45, .2, .12, 1.25),       # young dark flow rock shows on crowns and benches
             'Mode': (1., 0., 0., 0.),
-            'Rough': (-.3, -.1, 0., 0.),          # glassy fresh rock
+            'Rough': (-.15, -.1, 0., 0.),         # fresh rock with a glassy sheen, not a mirror
             'RockTint': (.03, .027, .03, 1.), 'RockTint2': (.055, .04, .038, 1.),
             'TalusTint': (.075, .045, .04, 1.),
             'CoverTint': (.37, .095, .044, 1.), 'CoverTint2': (.25, .065, .035, 1.),

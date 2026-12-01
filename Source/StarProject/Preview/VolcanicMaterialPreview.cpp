@@ -1,6 +1,8 @@
 #include "VolcanicMaterialPreview.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Async/ParallelFor.h"
+#include "../Prototype/ScarpBreakup.h"
 
 namespace VolcanicMaterialPreview
 {
@@ -13,7 +15,7 @@ namespace VolcanicMaterialPreview
     };
     const FStyle Styles[] = {
         {434.08, 70., 33., .36, .28, 1.15, 680., .05, .10, .50, .75}, // Meridian
-        {271.30, 82., 35., .20, .04, .80, 320., .62, .18, .85, .90}, // Cinder
+        {271.30, 82., 35., .20, .04, .80, 320., .62, .18, .85, .30}, // Cinder: scoria settles on benches
     };
 
     double Smooth(double A, double B, double X)
@@ -28,6 +30,13 @@ namespace VolcanicMaterialPreview
     struct FSection
     {
         double Top = 0., CliffFoot = 0., End = 0.;
+        double BenchFrom[2] = {}, BenchTo[2] = {};
+        ScarpBreakup::FScarp Breakup() const
+        {
+            ScarpBreakup::FScarp Scarp{CliffFoot, At[At.Num() - 2], End, 2};
+            for (int32 B = 0; B < 2; ++B) { Scarp.BenchStart[B] = BenchFrom[B]; Scarp.BenchEnd[B] = BenchTo[B]; }
+            return Scarp;
+        }
         TArray<double> At, Slope, Round;
 
         explicit FSection(const FStyle& S)
@@ -46,7 +55,7 @@ namespace VolcanicMaterialPreview
                 const double H = Tier[I] * Scale;
                 Add(X, -Cliff, S.Rounding * H);
                 X += H / Cliff;
-                if (I < 2) { Add(X, -Dip, .5 * S.Rounding * H); X += Bench[I]; }
+                if (I < 2) { Add(X, -Dip, .5 * S.Rounding * H); BenchFrom[I] = X; X += Bench[I]; BenchTo[I] = X; }
                 else Add(X, -Talus, .02 * H + .5);
             }
             CliffFoot = X;
@@ -104,33 +113,52 @@ namespace VolcanicMaterialPreview
         return float(FMath::Clamp(FMath::Lerp(Rock, FMath::Max(Rock, S.ScarpRock), Band), 0., 1.));
     }
 
-    // Grid coordinates along one axis, metres: coarse on the crown and plain, dense on the section's
-    // cliffs and rounded corners, with a line on every breakpoint.
-    TArray<double> Lines(const FSection& Section, double Half)
+    // Position along the crown rim, metres, counter-clockwise from the +X/-Y corner: the parameter of
+    // the nearest rim point, so lines of constant position run straight out from the scarp.
+    double RimPosition(double X, double Y)
     {
-        TArray<double> Knots = {0., Half};
-        for (int32 I = 0; I < Section.At.Num(); ++I)
-            for (const double Offset : {-Section.Round[I], 0., Section.Round[I]})
-                Knots.Add(Half + Section.At[I] + Offset);
-        Knots.Add(Half + Section.End + 6000.); // plain out to the capture horizon
-        Knots.Sort();
-        TArray<double> Half1;
-        for (int32 K = 0; K + 1 < Knots.Num(); ++K)
+        const double A = AVolcanicMaterialPreview::HalfLength, B = AVolcanicMaterialPreview::HalfWidth;
+        const double QX = FMath::Abs(X) - A, QY = FMath::Abs(Y) - B;
+        double PX, PY;
+        if (QX > 0. && QY > 0.) { PX = FMath::Sign(X) * A; PY = FMath::Sign(Y) * B; }
+        else if (QX > QY) { PX = FMath::Sign(X) * A; PY = FMath::Clamp(Y, -B, B); }
+        else { PX = FMath::Clamp(X, -A, A); PY = FMath::Sign(Y) * B; }
+        if (PX >= A) return PY + B;
+        if (PY >= B) return 2. * B + (A - PX);
+        if (PX <= -A) return 2. * B + 2. * A + (B - PY);
+        return 4. * B + 2. * A + (PX + A);
+    }
+
+    constexpr int32 BreakupSeed = 1403; // the same rim on both bodies
+
+    // Section height at a point, with the rim breakup the terrain applies (ScarpBreakup.h).
+    double Height(const FSection& Section, double X, double Y, double& D, double& Gradient)
+    {
+        const double Rim = RimDistance(X, Y);
+        const double Perimeter = 4. * (AVolcanicMaterialPreview::HalfLength + AVolcanicMaterialPreview::HalfWidth);
+        D = Rim + ScarpBreakup::Offset(RimPosition(X, Y), Perimeter, BreakupSeed, Section.Breakup(), Rim);
+        return Section.Height(D, Gradient);
+    }
+
+    // Grid coordinates along one axis, metres: Fine spacing across the scarp band (from inside the
+    // deepest gully to past the talus), Crown spacing on the crown, coarser on the apron and plain.
+    TArray<double> Lines(const FSection& Section, double Half, double Fine, double Crown)
+    {
+        const double Inner = Half - .6 * Section.CliffFoot - 10., Outer = Half + Section.At.Last(1) + 40.;
+        TArray<double> Positive;
+        const auto Span = [&](double A, double B, double Step)
         {
-            const double A = Knots[K], B = Knots[K + 1], Length = B - A;
-            if (Length < .01) continue;
-            double Gradient;
-            Section.Height((A + B) * .5 - Half, Gradient);
-            const bool bSteep = FMath::Abs(Gradient) > 1.5 && A >= Half - .01;
-            const double Target = bSteep ? FMath::Clamp(Length / 24., .4, 1.5) : FMath::Clamp(Length / 12., .5, 30.);
-            const int32 Steps = FMath::Max(1, FMath::CeilToInt(Length / Target));
-            for (int32 S = 0; S < Steps; ++S)
-                Half1.Add(A + Length * S / Steps);
-        }
-        Half1.Add(Knots.Last());
+            const int32 Steps = FMath::Max(1, FMath::CeilToInt((B - A) / Step));
+            for (int32 S = 0; S < Steps; ++S) Positive.Add(A + (B - A) * S / Steps);
+        };
+        Span(0., FMath::Max(Inner, 1.), Crown);
+        Span(FMath::Max(Inner, 1.), Outer, Fine);
+        Span(Outer, Half + Section.End, 6.);
+        Span(Half + Section.End, Half + Section.End + 6000., 60.); // plain out to the capture horizon
+        Positive.Add(Half + Section.End + 6000.);
         TArray<double> Result;
-        for (int32 I = Half1.Num() - 1; I > 0; --I) Result.Add(-Half1[I]);
-        Result.Append(Half1);
+        for (int32 I = Positive.Num() - 1; I > 0; --I) Result.Add(-Positive[I]);
+        Result.Append(Positive);
         return Result;
     }
 }
@@ -163,8 +191,8 @@ double AVolcanicMaterialPreview::SurfaceHeight(double X, double Y) const
 {
     using namespace VolcanicMaterialPreview;
     const FSection Section(Styles[FMath::Clamp(Body, 0, 1)]);
-    double Gradient;
-    return 100. * Section.Height(RimDistance(X * .01, Y * .01), Gradient);
+    double D, Gradient;
+    return 100. * Height(Section, X * .01, Y * .01, D, Gradient);
 }
 
 void AVolcanicMaterialPreview::Rebuild()
@@ -172,32 +200,37 @@ void AVolcanicMaterialPreview::Rebuild()
     using namespace VolcanicMaterialPreview;
     const FStyle& Style = Styles[FMath::Clamp(Body, 0, 1)];
     const FSection Section(Style);
-    const TArray<double> Xs = Lines(Section, HalfLength), Ys = Lines(Section, HalfWidth);
-    const auto HeightAt = [&](double X, double Y, double& D, double& Gradient)
-    {
-        D = RimDistance(X, Y);
-        return Section.Height(D, Gradient);
-    };
-
+    // Dense across the scarps at both X ends, which the cameras face (cliff runs down to about 9 m
+    // on Cinder), and 2.5 m along them, enough for flutes and gullies. The long sides are only seen
+    // from afar.
+    const TArray<double> Xs = Lines(Section, HalfLength, Body == 1 ? 1. : 1.5, 3.);
+    const TArray<double> Ys = Lines(Section, HalfWidth, 2.5, 2.5);
+    const int32 Count = Xs.Num() * Ys.Num();
     TArray<FVector> Vertices, Normals;
     TArray<FLinearColor> Colors;
     TArray<int32> Indices;
-    Vertices.Reserve(Xs.Num() * Ys.Num());
-    Normals.Reserve(Xs.Num() * Ys.Num());
-    Colors.Reserve(Xs.Num() * Ys.Num());
-    for (const double Y : Ys)
-        for (const double X : Xs)
+    Vertices.SetNum(Count);
+    Normals.SetNum(Count);
+    Colors.SetNum(Count);
+    ParallelFor(Ys.Num(), [&](int32 J)
+    {
+        for (int32 I = 0; I < Xs.Num(); ++I)
         {
-            double D, Gradient, Unused;
-            const double H = HeightAt(X, Y, D, Gradient);
+            const double X = Xs[I], Y = Ys[J];
+            double D, Gradient, UD, UG;
+            const double H = Height(Section, X, Y, D, Gradient);
             constexpr double E = .2;
-            const double DX = HeightAt(X + E, Y, Unused, Unused) - HeightAt(X - E, Y, Unused, Unused);
-            const double DY = HeightAt(X, Y + E, Unused, Unused) - HeightAt(X, Y - E, Unused, Unused);
-            Vertices.Add(FVector(X, Y, H) * 100.);
-            Normals.Add(FVector(-DX, -DY, 2. * E).GetSafeNormal());
-            const float Rock = RockWeight(Style, Section, D, H, Gradient);
-            Colors.Add(FLinearColor(Rock, 1.f - Rock, 0.f, 1.f));
+            const double DX = Height(Section, X + E, Y, UD, UG) - Height(Section, X - E, Y, UD, UG);
+            const double DY = Height(Section, X, Y + E, UD, UG) - Height(Section, X, Y - E, UD, UG);
+            const int32 K = J * Xs.Num() + I;
+            Vertices[K] = FVector(X, Y, H) * 100.;
+            Normals[K] = FVector(-DX, -DY, 2. * E).GetSafeNormal();
+            // The weights take the surface slope, which the breakup now tilts along the rim too.
+            const double Slope = FMath::Sqrt(DX * DX + DY * DY) / (2. * E);
+            const float Rock = RockWeight(Style, Section, D, H, Slope);
+            Colors[K] = FLinearColor(Rock, 1.f - Rock, 0.f, 1.f);
         }
+    });
     const int32 Row = Xs.Num();
     Indices.Reserve((Xs.Num() - 1) * (Ys.Num() - 1) * 6);
     for (int32 J = 0; J + 1 < Ys.Num(); ++J)
