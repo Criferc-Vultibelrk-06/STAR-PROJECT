@@ -35,11 +35,11 @@ Every sample begins with a normalized body-local direction. The sampler scores t
 
 ## Reproduce in UE 5.8.4
 
-In an empty level, place **Terrain Group Sphere** and set **Planet Index** to 0 for Meridian or 1 for Cinder. Each of the six components has 96 × 96 quads. Editing the preset rebuilds it. The exhibit uses its own material and can run without the production planet, port or quarry.
+In an empty level, place **Terrain Group Sphere** and set **Planet Index** to 0 for Meridian or 1 for Cinder. Each cube face starts with 96 × 96 cells. **Refinement Levels** defaults to 2 and adds triangles locally around steep scarps. Set it to 0 to reproduce the original exhibit grid. Editing the preset rebuilds it. The exhibit uses its own material and can run without the production planet, port or quarry.
 
 Run the automation filter `StarProject.Prototype.TerrainGroups`. **Sampling** regenerates the records and checks family eligibility, variants, the matched mesa and smooth boundary samples. **LandingContact** finds a mixed-family boundary that crosses two actual cube-face chunks. It checks the Chaos trace against the visible triangle on each side, lands a 12 cm radius probe on both, and drives a character capsule across the boundary with radial gravity and continuous walking-floor contact.
 
-Both tests passed in the Win64 Development Editor on UE 5.8.4. At site 0 the two bodies generated the same 3,832.74 m mesa. Its authored relief was 434.08 m on Meridian and 271.30 m on Cinder. Each of the four probes settled at 12.000 cm clearance from the triangle. Walking-floor support held for every input tick on both crossings.
+The measurements below come from the two original PR #4 tests on UE 5.8.4. The [sampling and contact report](TerrainSampling.md) covers the adaptive mesh and full-scale test scene. At site 0 the two bodies generated the same 3,832.74 m mesa. Its authored relief was 434.08 m on Meridian and 271.30 m on Cinder. Each of the four probes settled at 12.000 cm clearance from the triangle. Walking-floor support held for every input tick on both crossings.
 
 | Exhibit | Faces and dominant families at crossing | Greatest trace-to-triangle error | Character travel |
 | --- | --- | ---: | ---: |

@@ -2,7 +2,7 @@
 
 The original Cinder close-up showed triangular teeth along the lit front edge of site 0. These two Unreal captures use the same PR #4 mesa, seed 1403, radius, light rig and camera. Only the surface triangulation changes. The rounded outline comes from the shared art fixture.
 
-| PR #4 grid, 96 cells per cube edge | Local refinement, up to 384 cells per cube edge |
+| PR #4 grid, 96 cells per cube edge | Local refinement, up to 768 cells per cube edge |
 | --- | --- |
 | ![Coarse scarp with triangular highlights](Images/TerrainSampling/CinderScarpCoarse.png) | ![Refined scarp with a continuous highlight](Images/TerrainSampling/CinderScarpRefined.png) |
 
@@ -12,15 +12,15 @@ The test follows the half-relief contour of the +Y face mesa. It casts bearings 
 
 | Cinder site 0 | 96-cell grid | Refined |
 | --- | ---: | ---: |
-| RMS contour displacement | 33.2252 cm | 1.3386 cm |
-| Worst displacement | 113.3721 cm at 247° | 3.8851 cm |
-| Globe triangles | 110,592 | 680,954 |
+| RMS contour displacement | 33.2252 cm | 0.6990 cm |
+| Worst displacement | 113.3722 cm at 247° | 2.1563 cm |
+| Globe triangles | 110,592 | 705,290 |
 
-A uniform 384-cell globe would use 1,769,472 triangles. The adaptive globe used 61.5% fewer. Each cell compares the authored radial height at its four edge midpoints and diagonal midpoint with linear interpolation. An error above 0.008% of exhibit radius triggers subdivision, up to two levels beyond the 96-cell grid. This is a local error estimate. The contour test independently measures the resulting surface.
+A uniform 384-cell globe would use 1,769,472 triangles. The adaptive globe used 60.1% fewer. Each cell compares the authored radial height at its four edge midpoints and diagonal midpoint with linear interpolation. An error above 0.008% of exhibit radius triggers subdivision, up to two ordinary levels beyond the 96-cell grid. At the 384-equivalent level, an exhibit cell with remaining error above four times that threshold can split once more to 768-equivalent spacing. A uniform 768-cell exhibit would require 7,077,888 triangles. The full-scale field uses its own two-level settings. This is a local error estimate. The contour test independently measures the resulting surface.
 
 The cube faces use integer lattice keys that represent the same body-space point on either face. A coarse cell includes the edge vertices of its finer neighbour. Area-weighted normals use triangles on both sides. Each component passes one index buffer to the renderer and Chaos. The seed, region eligibility and family weights are inputs to the height sampler, independent of tessellation.
 
-The Cinder audit paired all 1,021,431 edges with opposite winding. It found 113,084 shared edges between different detail levels, including 649 on a cube-face boundary. At the two tested depth transitions, the largest Chaos-to-rendered-facet distances were 0.00020 cm within one face and 0.00005 cm across adjacent faces. Character capsules retained walking-floor contact on both miniature bodies. These miniature tests exercise spatial changes of detail on a fixed globe.
+The Cinder audit paired all 1,057,935 edges with opposite winding. It found 122,277 shared edges between different detail levels, including 653 on a cube-face boundary. At the two tested depth transitions, the largest Chaos-to-rendered-facet distances were 0.00020 cm within one face and 0.00005 cm across adjacent faces. Character capsules retained walking-floor contact on both miniature bodies. These miniature tests exercise spatial changes of detail on a fixed globe.
 
 ## Reproduce the miniatures
 
@@ -54,7 +54,7 @@ From the repository root, launch the Development Editor game using the isolated 
 & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe' (Resolve-Path .\StarProject.uproject).Path '/Engine/Maps/Entry?game=/Script/StarProject.VolcanicFieldMode' -game -windowed
 ```
 
-The ship starts airborne at (27,400 E, 3,800 N), 3,000 m above local ground, facing the marked mesa crown. It uses the normal flight, touchdown, disembark and boarding controls. The test pilot keeps its waypoint in memory and disables journal persistence. For the apron traversal, land on the eastern plain near (30,004 E, 15,350 N) and walk west to the scarp foot at (29,278 E, 15,350 N).
+The ship starts airborne at (27,400 E, 3,800 N), 3,000 m above local ground, facing the marked mesa crown. It uses the normal flight, touchdown, disembark and boarding controls. The test pilot keeps its waypoint in memory and disables journal persistence. For the PR #4 fixture, land on the eastern plain near (30,004 E, 15,350 N) and walk west to the scarp foot at (29,269 E, 15,350 N). The automation scans west from the native cell boundary, finds where the surface reaches 16% of crown relief, and walks to that height contour. This keeps the destination on the lower slope when an art revision changes the mesa's outline.
 
 Run `StarProject.Prototype.TerrainGroups.FullScaleTraversal` in editor automation to reproduce the instrumented approach and ground checks. Both the interactive launch and the automation stage the pilot at known coordinates. They test contact on this site. Fresh-profile route completion requires a separate run of the route integration.
 
@@ -62,24 +62,34 @@ The fixture retains the PR #4 shapes and material weights. It has no new columna
 
 ## Measured traversal
 
-The Win64 Development Editor terrain suite ran on source `7dbc4b0f76137927755c32a1bb53d46668527e71` with the isolated unity fix `1bdb6df8a2fcb6f8baca3ae0f15fcf42989caabf`. The verified test tree was `1d4a41c8092c2d084108c7789b4e90e31ef1e56e`. All four terrain tests passed on UE 5.8.4 CL 58902052. The editor logged one HTTP connectivity timeout during the miniature landing test. The full-scale traversal recorded zero warnings.
+The Win64 Development Editor terrain suite ran on source `0aa35c1eb3cfa373ad4871c5d25edd90887c8ef5` with the isolated unity fix `1bdb6df8a2fcb6f8baca3ae0f15fcf42989caabf`. The verified test tree was `a7722610923736aa7e355852da9bd7a155e4904d`. All four terrain tests passed on UE 5.8.4 CL 58902052. FullScaleTraversal and LandingContact each recorded one editor HTTP connectivity timeout. The four tests recorded zero assertion failures or skips.
 
 | Check | Result |
 | --- | --- |
 | Independent seed regeneration | All 55,298 shared Cinder vertices retained their sampled positions and colours. All 24 region IDs were observed with zero ID or family changes. |
 | Full-scale cell perimeter | All four edges had exactly two incident triangles at each LOD, with the group enabled, disabled and re-enabled after construction. |
-| Flown approach | 11.72 km from staged airborne start. Across six crown, scarp and apron probes, the largest change between far and near surface was 0.236 m. |
+| Flown approach | 11.72 km from staged airborne start. Across six crown, scarp and apron probes, the largest change between far and near surface was 0.485 m. |
 | Ship touchdown | Descents from 70.30 m on the crown and 70.35 m on the outer apron. Exit and reboard succeeded at both sites. |
 | Skid contact with the visible facet | Crown signed gaps in cm: +0.203, +0.215, −0.250, −0.226. Apron: +0.393, +0.417, −0.471, −0.453. Positive values are clearance and negative values are penetration. Absolute collider-to-facet error was at most 0.0045 cm at these eight probes. |
-| Pilot walking across the transition | 731.11 m from plain to cliff foot. Added relief rose from 0.000 m to 68.187 m. Every input step retained floor support. Across 34 independent visible-triangle probes, the largest collision discrepancy was 0.0008 cm. |
+| Pilot walking across the transition | 740.45 m from plain to cliff foot. Added relief rose from 0.000 m to 69.413 m. Every input step retained floor support. Across 35 independent visible-triangle probes, the largest collision discrepancy was 0.0008 cm. |
 
-The ship skid checks use the lower faces of the four ship components. The walking test uses the production pilot controller and compares its eye height to the active Chaos collider. The 2 cm contact criterion measures the collider against the *drawn triangle* at each position. The 0.236 m LOD measurement compares *two different triangulations* at the same six directions and measures a different source of error. A visible pop remains possible at the detail switch.
+The ship skid checks use the lower faces of the four ship components. The walking test uses the production pilot controller and compares its eye height to the active Chaos collider. The 2 cm contact criterion measures the collider against the *drawn triangle* at each position. The 0.485 m LOD measurement compares *two different triangulations* at the same six directions and measures a different source of error. A visible pop remains possible at the detail switch.
 
 ## Claude's art pass
 
 [PR #6 at f90f55f](https://github.com/zhanbo1208/STAR-PROJECT/pull/6/commits/f90f55fa7484b6219fcc4a53da9f23e1d3252cdd) adds seeded embayments, bench and talus profiles, a distinct butte and grouped remnants. Its measurements put the narrowest bench at 16.8 m on Meridian and 9.1 m on Cinder. The shortest cliff runs are 10.5 m and 3.2 m respectively. The 384-cell Cinder reference still shows striping along steep faces. The contour measurements above apply to the original PR #4 fixture. Preserving the art pass's individual cliff angles requires directly measuring the local samples against those narrower bands.
 
-When combining these sibling branches, retain both `ScarpExtent` and `VolcanicHeightMeters` in `TerrainGroups.h`. The art pass attaches detached remnants to its plateau profile. The test field also explicitly places two detached forms, so combining the profiles requires reviewing the layout and repeating the crown, apron and camera checks.
+To reproduce the compatibility checkout, merge PR #6 into the terrain branch in a disposable worktree, then apply the unity fix. In the single header conflict, retain both `ScarpExtent` and `VolcanicHeightMeters` in `TerrainGroups.h`. The art pass attaches detached remnants to its plateau profile. The test field also explicitly places two detached forms, so combining the profiles requires reviewing the layout and checking the camera framing. The following test run repeats crown and apron contact on the combined source.
+
+In a disposable merge with the PR #6 art, the original two-level refinement reduced Cinder site 0 contour RMS from 38.0476 to 26.7296 cm. This missed the test's required twofold improvement. Allowing one additional split in cells that exceed four times the ordinary tolerance reduced RMS to **10.5389 cm** across **360/360** bearings. The maximum fell from 112.3863 cm to 31.5230 cm. The art exhibit used 577,412 triangles with the extra level, versus 467,486 with two levels. All 866,118 edges paired correctly, including 475 mixed-detail joins on cube-face seams. The 55,298 shared directions preserved all 24 region IDs and families.
+
+| PR #6 art at the coarse setting | PR #6 art with final local refinement |
+| --- | --- |
+| ![Rounded cliff and triangular shadow teeth on coarse Cinder](Images/TerrainSampling/ArtCinderScarpCoarse.png) | ![Three distinct bands on the same Cinder scarp after local refinement](Images/TerrainSampling/ArtCinderScarpRefined.png) |
+
+On the matched art captures, three horizontal bands follow the front of the refined mesa. The upper edge still shows small teeth and the cliffs show repeated bright and dark triangular facets. The smallest cells on this exhibit can still span about 38 authored metres, compared with the shortest 3.2 m Cinder cliff run. The measured contour improvement and seam results cover the outline and mesh continuity. Individual narrow cliff tiers still need finer sampling.
+
+The complete compatibility build included the terrain source `0aa35c1eb3cfa373ad4871c5d25edd90887c8ef5`, PR #6 `f90f55fa7484b6219fcc4a53da9f23e1d3252cdd` and the isolated unity fix `1bdb6df8a2fcb6f8baca3ae0f15fcf42989caabf`. Retaining both header declarations yielded the tested Source tree `12fdf5f3b305b0eb5ee54c728b8b49dd4dedda58`. All four native tests passed. The profile-based endpoint follows the outer 16%-of-crown contour, so the newly shaped mesa gets a different physical walk. The pilot covered 1,402.10 m, gained 69.337 m of relief and maintained contact. Across 64 visible-triangle probes, the maximum collider discrepancy was 0.0127 cm. The maximum absolute skid gaps were 0.250 cm on the crown and 0.536 cm on the apron. At six sites the far/near surfaces differed by at most 0.083 m. These controls exercise the new art geometry. The full-scale pilot pictures below use the original fixture.
 
 ## Fixed views and rendering cost
 
@@ -99,7 +109,7 @@ Same Win64 Development Editor in standalone game mode, Intel Core Ultra 5 125H, 
 | V2 | Off | 26.126 ms | 28.557 ms | 69 |
 | V2 | On | 27.509 ms | 29.692 ms | 63 |
 
-V1 changed by +0.006 ms (+0.02%) and three draws. V2 changed by +1.382 ms (+5.29%) and six fewer draws. The V2 group fills much more of the frame. These whole-frame counts include any change in visible scene content. Run-to-run times varied, and these measurements cover one adapter and one group. [All 768 measured frames](Images/TerrainSampling/MeridianFrames.csv)
+This comparison used terrain implementation `7dbc4b0f76137927755c32a1bb53d46668527e71` with unity fix `1bdb6df`. V1 changed by +0.006 ms (+0.02%) and three draws. V2 changed by +1.382 ms (+5.29%) and six fewer draws. The V2 group fills much more of the frame. These whole-frame counts include any change in visible scene content. Run-to-run times varied, and these measurements cover one adapter and one group. [All 768 measured frames](Images/TerrainSampling/MeridianFrames.csv)
 
 Run from the project root with a built Development Editor. The opt-in benchmark writes four PNGs and eight CSV files to a new directory under `Saved/VolcanicFieldViews`. Each run records its output directory in the automation log.
 
@@ -109,3 +119,21 @@ Run from the project root with a built Development Editor. The opt-in benchmark 
   -windowed -ResX=1280 -ResY=720 -ForceRes -NoVSync -Unattended -NoSound `
   '-ExecCmds=Automation RunTests TerrainLab.Meridian.FixedViews' '-TestExit=Automation Test Queue Empty'
 ```
+
+## Views from the pilot
+
+The opt-in `TerrainLab.Meridian.PilotViews` test uses the actual field pilot, ship and survey HUD in the isolated field game mode. Each still is 1920 × 1080. The camera positions are staged to reproduce the views. V4 uses the normal descent, disembark and walking controls after staging the starting altitude. The game measured touchdown before the pilot pressed E and walked 13.05 m from the parked ship.
+
+| View | What the frame shows |
+| --- | --- |
+| [V2 southern approach, HUD](Images/TerrainSampling/V2-Approach-HUD.png) | At 500 m from the scarp the pilot is at 217.04 m datum altitude and 189.36 m AGL. The mesa face fills most of the frame. The original profile's benches do not read as separate dark bands. |
+| [V3 cliff foot](Images/TerrainSampling/V3-CliffFoot.png) | The pilot is 1.75 m above the ground and looks upslope. The current surface lacks columns and cliff-foot rock dressing. |
+| [V4 mesa crown, HUD](Images/TerrainSampling/V4-MesaTop-HUD.png) | The pilot is on foot at 1.75 m AGL with the parked ship in silhouette. The backlighting and absence of a clear skid shadow limit visual judgement of contact. See the independent four-skid measurements above. |
+| [V5 apron from the plain](Images/TerrainSampling/V5-Boundary.png) | The camera faces the group from the native-height end of the walk. The contact test covers the crossing continuously. Broad horizontal bands and stretched foreground texture remain visible. |
+| [V6 shaded approach](Images/TerrainSampling/V6-Shade.png) | Across the northwestern scarp at the same datum altitude, the surface normal points away from the star (dot product −0.085, versus +0.659 at V2). The face is dark with a sunlit rim; individual benches are difficult to read. |
+
+To reproduce, use the rendered command above with the map option `/Engine/Maps/Entry?game=/Script/StarProject.VolcanicFieldMode`, 1920 × 1080 and `Automation RunTests TerrainLab.Meridian.PilotViews`. The PNGs are under `Saved/VolcanicPilotViews` in the chosen user directory.
+
+### Remaining full-scale checks
+
+The pictures and measurements use the existing terrain material and the original art fixture. They leave the authored columns, rock scatter and clear separation of benches and talus for a further art pass. Repeat the six views for the new outlines, verify the grouping of detached forms and inspect a moving approach for visible LOD changes. The controlled V1/V2 timings cover one prebuilt group. Multi-group streaming and memory costs are unmeasured.
