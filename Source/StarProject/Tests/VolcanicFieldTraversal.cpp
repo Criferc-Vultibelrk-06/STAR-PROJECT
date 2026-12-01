@@ -286,8 +286,9 @@ bool FVolcanicFieldTraversal::RunTest(const FString&)
     const FVector WalkStart = Pilot->GetActorLocation(), Goal = Site(Inside);
     double WorstEyeError = 0., WorstFacetError = 0.;
     int32 Samples = 0;
-    // At the native 5.6 m/s walking speed the full apron takes just over two simulated minutes.
-    for (int32 Frame = 0; Frame < 6000; ++Frame)
+    // Give the native 5.6 m/s walk time to cross the measured apron, including a turn on exit.
+    const int32 WalkFrames = FMath::CeilToInt((FVector2D::Distance(Toe, Inside) / 5.6 + 30.) / Step);
+    for (int32 Frame = 0; Frame < WalkFrames; ++Frame)
     {
         const FVector Position = Pilot->GetActorLocation(), Up = Position.GetSafeNormal();
         FHitResult Floor;
@@ -311,11 +312,14 @@ bool FVolcanicFieldTraversal::RunTest(const FString&)
     Controls.Release();
     const FVector2D From = EastNorth(WalkStart), To = EastNorth(Pilot->GetActorLocation());
     const double FirstRelief = Field->ReliefMeters(From.X, From.Y), LastRelief = Field->ReliefMeters(To.X, To.Y);
-    AddInfo(FString::Printf(TEXT("Walked %.2f m across apron, relief %.3f -> %.3f m, max eye error %.4f cm, %d visible probes, max facet/collision error %.4f cm"),
-        FVector2D::Distance(From, To), FirstRelief, LastRelief, WorstEyeError, Samples, WorstFacetError));
+    const double CrownRelief = Field->ReliefMeters(CrownEN.X, CrownEN.Y);
+    AddInfo(FString::Printf(TEXT("Walked %.2f m across apron, relief %.3f -> %.3f m (%.1f%% of crown), east %.2f -> %.2f m, max eye error %.4f cm, %d visible probes, max facet/collision error %.4f cm"),
+        FVector2D::Distance(From, To), FirstRelief, LastRelief, 100. * LastRelief / CrownRelief, From.X, To.X,
+        WorstEyeError, Samples, WorstFacetError));
     return TestTrue(TEXT("Pilot walked across the full apron to the scarp foot with continuous 2 cm support; vessel stayed parked"),
         !Pilot->IsFlying() && FVector2D::Distance(To, Inside) < 1. && FVector2D::Distance(From, To) > 680.
-        && FirstRelief < .05 && LastRelief > 10. && Samples >= 20 && WorstEyeError <= ContactToleranceCm
+        && FirstRelief < .05 && LastRelief > 10. && LastRelief > .14 * CrownRelief
+        && Samples >= 20 && WorstEyeError <= ContactToleranceCm
         && WorstFacetError <= ContactToleranceCm && Pilot->ShipPosition().Equals(Parked, .1));
 }
 #endif
