@@ -82,7 +82,35 @@ bool FVolcanicFieldMaterials::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: native %d, fading %d, dusty %d, cliff %d, talus %d vertices; %d singly drawn mixed triangles"),
             bNear ? TEXT("near") : TEXT("far"),Stock->ProcVertexBuffer.Num(),Fade,Dust,Cliff,Talus,Mixed->ProcIndexBuffer.Num()/3));
 
-        // Diagnose the bright change of slope at the east talus toe in fixed view V5.
+        // Measure the continuous material profile and the real interpolated triangle alpha
+        // along the eastern mesa and detached butte sections of the full-scale group.
+        for (FVector2D Center : {FVector2D(27400.,15350.),FVector2D(27750.,12900.)})
+        {
+            const FVector2D Out(1.,0.);
+            const double From = VolcanicFieldMaterialHit::Crossing(Center,Out,.99);
+            const double To = VolcanicFieldMaterialHit::Crossing(Center,Out,.01);
+            const double Width = To-From;
+            double MaxError = 0.;
+            for (int32 I=0; I<=20; ++I)
+            {
+                const FVector2D M=Center+Out*FMath::Lerp(From,To,I/20.);
+                const FVector Reference=Field->SitePosition(M.X,M.Y,0.);
+                const FVector Above=Reference.GetSafeNormal()*10000.;
+                FCollisionQueryParams Query(SCENE_QUERY_STAT(ApronWidth),true);
+                Query.bReturnFaceIndex=true;
+                FHitResult Hit; double Coverage, Slope;
+                if (!Mesh->LineTraceComponent(Hit,Reference+Above,Reference-Above,Query) ||
+                    !VolcanicFieldMaterialHit::Read(*Mesh,Hit,Coverage,Slope))
+                { AddError(TEXT("Authored apron transect missed a submitted face")); return false; }
+                MaxError=FMath::Max(MaxError,FMath::Abs(Coverage-Field->VolcanicCoverage(M)));
+            }
+            TestTrue(TEXT("99%-1% native fade spans the authored apron"),Width>300. && Width<850.);
+            TestTrue(TEXT("Both LODs follow the analytic material coverage within 3%"),MaxError<.03);
+            AddInfo(FString::Printf(TEXT("%s east %.0f m: 99%%-1%% volcanic coverage across %.2f m, maximum triangle alpha error %.4f"),
+                bNear?TEXT("near"):TEXT("far"),Center.X,Width,MaxError));
+        }
+
+        // Diagnose the bright change of slope at the east talus toe in the initial V5.
         // The original camera is held at 1.75 m above the apron, 720 m outside the cliff.
         if (bNear)
         {

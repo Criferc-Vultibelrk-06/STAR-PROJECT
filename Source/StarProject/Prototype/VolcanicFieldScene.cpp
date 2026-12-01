@@ -97,18 +97,23 @@ namespace VolcanicField
         return Value;
     }
 
-    double Displacement(FVector2D Position, FMaterialWeights& OutMaterials)
+    double Displacement(FVector2D Position, FMaterialWeights& OutMaterials, double* OutCoverage = nullptr)
     {
         const FCell& Domain = Cell();
         const FVector2D ToWestSouth = Position - Domain.Low, ToEastNorth = Domain.High - Position;
         const double Margin = FMath::Min(ToWestSouth.GetMin(), ToEastNorth.GetMin());
+        if (OutCoverage) *OutCoverage = 0.;
         if (Margin <= 0.) return 0.;
         double Highest = 0.;
+        double CombinedCoverage = 0.;
         for (const FForm& Form : Forms())
         {
             const FVector2D Offset = Position - Form.Center;
             FMaterialWeights Weights{};
-            const double Height = Form.Sample(Offset, Weights);
+            double Coverage;
+            const double Height = Form.Sample(Offset, Weights, Coverage);
+            // Union coverage continuously where the aprons of two remnants overlap.
+            CombinedCoverage = FMath::Max(CombinedCoverage,Coverage);
             if (Height > Highest)
             {
                 Highest = Height;
@@ -117,7 +122,9 @@ namespace VolcanicField
         }
         // Keep the perimeter and its derivative continuous even where the plateau's
         // long western apron approaches the edge of this cell.
-        return Highest * FMath::SmoothStep(0., ApronM, Margin);
+        const double Border = FMath::SmoothStep(0., ApronM, Margin);
+        if (OutCoverage) *OutCoverage = CombinedCoverage * Border;
+        return Highest * Border;
     }
 
     double EasternCrossing(double ReliefM)
@@ -200,13 +207,14 @@ namespace VolcanicField
             const FVector2D UV = FVector2D(Inset) + FVector2D(Key.X,Key.Y) * ((1. - 2.*Inset) / Last);
             const FVector2D M = Domain.Low + (Domain.High - Domain.Low) * UV;
             FMaterialWeights Materials{};
-            const double H = Displacement(M, Materials);
+            double Coverage;
+            const double H = Displacement(M, Materials, &Coverage);
             const FVector Up = Direction(M);
             const double R = Domain.Radius(UV,Up) + H * 100.;
             // The authored shader reads RGB rock/cover/ejecta. The native regolith
             // shader reads the original triangle albedo from the two UV channels.
             const FLinearColor Weights(Materials.ExposedRock, Materials.SurfaceCover,
-                Materials.Ejecta, FMath::SmoothStep(0., 4., H));
+                Materials.Ejecta, Coverage);
             return {Up*R - Origin, H * 100., Weights, BaseColor(UV, Base)};
         };
         const TerrainAdaptiveMesh::FPatch Patch{{0,0,0},{1,0,0},{0,1,0},{Cells,Cells}};
@@ -411,6 +419,14 @@ double AVolcanicFieldScene::ReliefMeters(double E, double N)
 {
     TerrainGroups::FMaterialWeights Materials{};
     return VolcanicField::Displacement({E,N},Materials);
+}
+
+double AVolcanicFieldScene::VolcanicCoverage(FVector2D EastNorth)
+{
+    TerrainGroups::FMaterialWeights Materials{};
+    double Coverage;
+    VolcanicField::Displacement(EastNorth, Materials, &Coverage);
+    return Coverage;
 }
 
 FVector AVolcanicFieldScene::SitePosition(double E, double N, double HeightAboveSurfaceMeters)

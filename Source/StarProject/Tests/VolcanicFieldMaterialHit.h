@@ -1,9 +1,27 @@
 #pragma once
 
 #include "ProceduralMeshComponent.h"
+#include "../Prototype/VolcanicFieldScene.h"
 
 namespace VolcanicFieldMaterialHit
 {
+inline double Crossing(FVector2D Center,FVector2D Bearing,double Fraction)
+{
+    double Inside=0., Outside=0.;
+    while (Outside<4500. && AVolcanicFieldScene::VolcanicCoverage(Center+Bearing*Outside)>Fraction)
+    {
+        Inside=Outside;
+        Outside+=10.;
+    }
+    for (int32 I=0; I<20; ++I)
+    {
+        const double Mid=.5*(Inside+Outside);
+        if (AVolcanicFieldScene::VolcanicCoverage(Center+Bearing*Mid)>Fraction) Inside=Mid;
+        else Outside=Mid;
+    }
+    return .5*(Inside+Outside);
+}
+
 // FaceIndex counts cooked triangles in section order.
 inline bool Read(UProceduralMeshComponent& Mesh,const FHitResult& Hit,double& Coverage,double& Slope)
 {

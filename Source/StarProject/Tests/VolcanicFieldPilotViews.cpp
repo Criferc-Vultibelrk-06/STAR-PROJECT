@@ -62,13 +62,14 @@ bool FindNativeStation(AVolcanicFieldScene& Field, FApronView& Result)
             const FVector2D Out(FMath::Cos(Angle),FMath::Sin(Angle));
             const auto Crossing = [&](double Fraction){ return Field.ProfileCrossing(Center,Out,Fraction); };
             // 36% buried relief, with one quarter remaining at the toe of Meridian's talus.
-            const double Toe = Crossing(.09), Zero = Crossing(.000001 / Height);
+            const double Toe = VolcanicFieldMaterialHit::Crossing(Center,Out,.9999);
+            const double Zero = Crossing(.000001 / Height);
             const double Range = FMath::Max(300.,Zero-Toe+80.);
             if (Range > 800.) continue;
             const FVector2D Eye = Center + Out*(Toe+Range);
             if (Field.ReliefMeters(Eye.X,Eye.Y) > .000001) continue;
-            const FVector2D Half = Center + Out*Crossing(2./Height);
-            const FVector2D Inner = Center + Out*Crossing(3.1/Height);
+            const FVector2D Half = Center + Out*VolcanicFieldMaterialHit::Crossing(Center,Out,.5);
+            const FVector2D Inner = Center + Out*VolcanicFieldMaterialHit::Crossing(Center,Out,.78);
             Result = {Center,Out,Center+Out*Toe,Eye,Half,Inner};
             return true;
         }

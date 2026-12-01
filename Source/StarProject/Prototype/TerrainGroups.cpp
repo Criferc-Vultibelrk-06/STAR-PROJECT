@@ -79,6 +79,7 @@ namespace TerrainGroups
             double HeightMeters;
             double Excavation; // fraction of the underlying older surface removed
             FMaterialWeights Materials;
+            double Coverage = 1.; // local volcanic material across its authored apron
         };
 
         double TanDegrees(double Degrees) { return FMath::Tan(FMath::DegreesToRadians(Degrees)); }
@@ -253,6 +254,7 @@ namespace TerrainGroups
         {
             double Height = 0., Gradient = 0., Relief = 1.;
             double Band = 0.; // 1 across the cliff-and-bench band, 0 on crowns, talus and plain
+            double Coverage = 0.;
         };
 
         void Union(FLandform& Into, const FLandform& Other)
@@ -267,6 +269,9 @@ namespace TerrainGroups
             const double Distance = Outline.Distance(X, Y, Angle);
             Result.Relief = Section.Top;
             Result.Height = Section.Height(Distance, Result.Gradient);
+            // The final two profile breakpoints bound the talus toe and end of the
+            // apron. Blend over that horizontal distance, independent of relief.
+            Result.Coverage = 1. - Smooth(Section.At[Section.Count-2],Section.At[Section.Count-1],Distance);
             Result.Band = Smooth(-Section.Round[0] - 1., 0., Distance)
                 * (1. - Smooth(Section.CliffFoot - 6., Section.CliffFoot + 6., Distance));
             return Result;
@@ -341,10 +346,11 @@ namespace TerrainGroups
                 Form.Height = Front * Form.Height + (1. - Front) * BackHeight;
                 Form.Gradient = Front * Form.Gradient + (1. - Front) * BackGradient;
                 Form.Band *= Front;
+                Form.Coverage = FMath::Lerp(BackHeight/Relief,Form.Coverage,Front);
             }
             for (int32 I = 1; I < Tables.Count; ++I)
                 Union(Form, Table(*Tables.Outline[I], Tables.Section[I], X, Y, Angle));
-            return {Form.Height, 0., TablelandMaterials(Form, Style)};
+            return {Form.Height, 0., TablelandMaterials(Form, Style), Form.Coverage};
         }
 
         FProfile Impact(const FRegion& Region, double U, double V)
@@ -381,11 +387,12 @@ namespace TerrainGroups
         // Explicit field records place the mesa and butte separately. The region
         // sampler on the spherical exhibits still uses the complete authored group.
         if (!bIncludeRemnants) Tables.Count = 1;
-        return [Region, Body, Tables = MoveTemp(Tables)](FVector2D Offset, FMaterialWeights& Materials)
+        return [Region, Body, Tables = MoveTemp(Tables)](FVector2D Offset, FMaterialWeights& Materials, double& OutCoverage)
         {
             const FVector2D UV = Offset * (2. / Region.SizeMeters);
             const auto Profile = Tableland(Region, Styles[static_cast<int32>(Body)], Tables, UV.X, UV.Y);
             Materials = Profile.Materials;
+            OutCoverage = Profile.Coverage;
             return Profile.HeightMeters;
         };
     }

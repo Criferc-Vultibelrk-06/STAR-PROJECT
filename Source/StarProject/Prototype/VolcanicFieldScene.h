@@ -34,6 +34,8 @@ public:
     UFUNCTION(BlueprintPure, Category="Volcanic field")
     static double ReliefMeters(double EastMeters, double NorthMeters);
 
+    static double VolcanicCoverage(FVector2D EastNorth);
+
     static double ProfileCrossing(FVector2D Center, FVector2D Bearing, double Fraction);
     static FVector2D WalkStartEN();
     static FVector2D WalkEndEN();
