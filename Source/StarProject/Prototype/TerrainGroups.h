@@ -6,7 +6,8 @@ namespace TerrainGroups
 {
     enum class EBody : uint8 { Meridian, Cinder };
     enum class EFamily : uint8 { VolcanicTableland, ImpactStructure, Count };
-    enum class EVariant : uint8 { Plateau, Mesa, SimpleCrater, ComplexCrater };
+    // Butte is appended so the existing variant values stay stable.
+    enum class EVariant : uint8 { Plateau, Mesa, SimpleCrater, ComplexCrater, Butte };
     constexpr int32 FamilyCount = static_cast<int32>(EFamily::Count);
     constexpr int32 RegionCount = 24;
     constexpr int32 DemoPlanetCount = 2;
@@ -56,6 +57,14 @@ namespace TerrainGroups
         FMaterialWeights Materials;
     };
 
+    // Horizontal sizes, in authored metres, that a volcanic tableland's scarp needs the
+    // surface sampler to keep: the narrowest bench, the narrowest cliff run (horizontal
+    // width of one cliff tier) and the widest rim-to-cliff-foot band. All zero for other families.
+    struct FScarpExtent
+    {
+        double NarrowestBenchMeters = 0., NarrowestCliffRunMeters = 0., ScarpBandMeters = 0.;
+    };
+
     const TCHAR* FamilyName(EFamily Family);
     const TCHAR* VariantName(EVariant Variant);
     // Returns false for an invalid radius or weights and leaves Out untouched.
@@ -66,4 +75,5 @@ namespace TerrainGroups
     // The full-scale fixture uses the same tableland cross-section, in metres.
     double VolcanicHeightMeters(const FRegion& Region, EBody Body, FVector2D OffsetMeters,
         FMaterialWeights& OutMaterials);
+    FScarpExtent ScarpExtent(const FRegion& Region, EBody Body);
 }
