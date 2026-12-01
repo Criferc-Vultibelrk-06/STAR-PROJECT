@@ -113,7 +113,9 @@ bool FBasinTraverse::RunTest(const FString&)
     if (!Planet || !Star) {AddError(TEXT("Missing survey world"));return false;}
     auto* Cloud=Planet->Clouds.Get();
     if (!TestNotNull(TEXT("Volume and shadow material"),Cloud ? Cloud->GetMaterial() : nullptr)) return false;
-    TestTrue(TEXT("Uses authored volume"),Cloud->GetMaterial()->GetPathName().Contains(TEXT("M_BasinCloud")));
+    // M_MeridianCloud (driven by UAtmosphereVisualComponent) when it is available; M_BasinCloud otherwise.
+    const FString Base=Cloud->GetMaterial()->GetMaterial() ? Cloud->GetMaterial()->GetMaterial()->GetName() : FString();
+    TestTrue(TEXT("Uses authored volume"),Base==TEXT("M_MeridianCloud") || Base==TEXT("M_BasinCloud"));
     TestTrue(TEXT("Casts cloud shadows on terrain"),Star->Sunlight->bCastCloudShadows && Star->Sunlight->CloudShadowOnSurfaceStrength>0);
     TestTrue(TEXT("3 to 7 km above datum"),Cloud->LayerBottomAltitude==5.f && Cloud->LayerHeight==4.f);
     ADD_LATENT_AUTOMATION_COMMAND(FCloudRoute(this,World->GetFirstPlayerController(),*Planet));
