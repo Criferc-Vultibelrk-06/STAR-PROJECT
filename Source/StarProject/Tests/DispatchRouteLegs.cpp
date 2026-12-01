@@ -122,7 +122,7 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     auto ClearSlots = [Slot]{ for (int I = 0; I < 2; ++I) UGameplayStatics::DeleteGameInSlot(Slot + FString::FromInt(I), 0); };
 
     // --- Setup: ship parked on Hangar 09, pilot at the Exchange counter ------------------------------
-    ReleaseAll(PC);
+    QuarryRouteTest::ReleaseAll(PC);
     Pilot->bFlying = false;
     Pilot->Ship->SetActorLocationAndRotation(ParkedShip,
         FRotationMatrix::MakeFromZX(ParkedShip.GetSafeNormal(), PortFrame.GetUnitAxis(EAxis::X)).Rotator());
@@ -135,9 +135,9 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     TestFalse(TEXT("No route leg before a dispatch is selected"), Pilot->RouteLeg(Before));
 
     // --- Accept the dispatch at the counter (F) ----------------------------------------------------
-    Key(PC, EKeys::F, true);
-    After(.2f, [=, this]{
-        Key(PC, EKeys::F, false);
+    QuarryRouteTest::Key(PC, EKeys::F, true);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::F, false);
         const FSurveyRouteLeg L = Leg();
         TestTrue(TEXT("Dispatch accepted"), Pilot->Marks.IsValidIndex(Pilot->Destination - 20)
             && Pilot->Marks[Pilot->Destination - 20].Source == TEXT("Exchange dispatch"));
@@ -154,7 +154,7 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     });
 
     // --- Checkpoint before boarding: the leg is re-derived from the restored state -------------------
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         ClearSlots();
         Pilot->Profile = Slot;
         Pilot->bCheckpointEnabled = true;
@@ -187,20 +187,20 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkRoute>(Pilot, TArray<FVector>{
         Site.TransformPosition(FVector(-2.1, -1., 1.85) * 100.),   // west of the centre bollard
         Site.TransformPosition(FVector(-2.1, -9., 1.85) * 100.)}, this));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         TestTrue(TEXT("Leg hint shown once out on the street"),
             Pilot->TransitHint().StartsWith(TEXT("Lift to Civic station / lobby")));
     });
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkRoute>(Pilot, TArray<FVector>{
         PortPoint(C, StreetLocal.Y + 23., Z), PortPoint(C, StreetLocal.Y + 16., Z),
         PortPoint(C, StreetLocal.Y + 7., Z), Port->StopEye(Street)}, this));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         TestEqual(TEXT("Reached the street lift terminal"), Port->NearbyInteriorStop(Pilot->GetActorLocation()), Street);
         TestTrue(TEXT("Existing lift prompt leads at the terminal"), Pilot->TransitHint().Contains(TEXT("F  Destinations")));
-        Key(PC, EKeys::F, true);
+        QuarryRouteTest::Key(PC, EKeys::F, true);
     });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::F, false);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::F, false);
         TestTrue(TEXT("Lift destinations open"), Pilot->NavigationPanel.IsValid());
         TestTrue(TEXT("Choose Civic station / lobby"),
             DispatchLegsTest::ClickPanelButton(Pilot->NavigationPanel, Port->StopTitle(Port->Stops()[Lobby])));
@@ -208,7 +208,7 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWaitFor>(
         [=]{ return Pilot->TravelTarget == INDEX_NONE && FVector::Dist(Pilot->GetActorLocation(), Port->StopEye(Lobby)) < 100.; },
         10., this, TEXT("the lift to the lobby")));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         const FSurveyRouteLeg L = Leg();
         TestEqual(TEXT("Lobby leg: walk to the express platform"), (int)L.Leg, (int)ESurveyRouteLeg::CityExpress);
         TestTrue(TEXT("Express leg targets the Civic Commons platform"), L.Target.Equals(Port->StationExit(true), 1.));
@@ -219,7 +219,7 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     const FVector LobbyLocal = Port->Stops()[Lobby].Local;
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkRoute>(Pilot, TArray<FVector>{
         PortPoint(Gate.X, LobbyLocal.Y, Gate.Z), Port->StationExit(true)}, this));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         TestTrue(TEXT("Existing express prompt leads on the platform"), Pilot->TransitHint().StartsWith(TEXT("MERIDIAN EXPRESS")));
         // Run the production train clock faster; calling, boarding and arrival use the normal path.
         Port->CustomTimeDilation = 40.f;
@@ -227,7 +227,7 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWaitFor>(
         [=]{ return Pilot->IsOnExpress(); }, 30., this, TEXT("boarding the express"), PC, EKeys::T,
         [=]{ return !Port->IsMoving(); }));
-    After(.3f, [=, this]{
+    QuarryRouteTest::After(.3f, [=, this]{
         const FSurveyRouteLeg L = Leg();
         TestEqual(TEXT("Riding: transit leg"), (int)L.Leg, (int)ESurveyRouteLeg::InTransit);
         TestTrue(TEXT("Riding: no route hint over the express prompt"), L.Hint.IsEmpty()
@@ -236,7 +236,7 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     });
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWaitFor>(
         [=]{ return !Pilot->IsOnExpress(); }, 30., this, TEXT("arrival at the spaceport")));
-    After(.2f, [=, this]{
+    QuarryRouteTest::After(.2f, [=, this]{
         Port->CustomTimeDilation = DilationStart;
         const FSurveyRouteLeg L = Leg();
         TestTrue(TEXT("Arrived at the spaceport platform"), FVector::Dist(Pilot->GetActorLocation(), Port->StationExit(false)) < 200.);
@@ -247,19 +247,19 @@ bool FDispatchRouteLegs::RunTest(const FString&)
 
     // --- Platform to arrivals (WASD), lift to the east wing (F + panel) --------------------------------
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkRoute>(Pilot, TArray<FVector>{Port->StopEye(Arrivals)}, this));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         TestEqual(TEXT("Reached the arrivals lift"), Port->NearbyInteriorStop(Pilot->GetActorLocation()), Arrivals);
-        Key(PC, EKeys::F, true);
+        QuarryRouteTest::Key(PC, EKeys::F, true);
     });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::F, false);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::F, false);
         TestTrue(TEXT("Choose East hangars / 07-12"),
             DispatchLegsTest::ClickPanelButton(Pilot->NavigationPanel, Port->StopTitle(Port->Stops()[EastWing])));
     });
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWaitFor>(
         [=]{ return Pilot->TravelTarget == INDEX_NONE && FVector::Dist(Pilot->GetActorLocation(), Port->StopEye(EastWing)) < 100.; },
         10., this, TEXT("the lift to the east wing")));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         const FSurveyRouteLeg L = Leg();
         TestEqual(TEXT("Wing hall leg: walk to the parked ship"), (int)L.Leg, (int)ESurveyRouteLeg::WalkToShip);
         TestTrue(TEXT("Ship leg targets the actual ship on Hangar 09"), L.Target.Equals(Pilot->ShipPosition(), 1.)
@@ -272,9 +272,9 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkRoute>(Pilot, TArray<FVector>{
         PortPoint(StandLocal.X, WingLocal.Y, WingLocal.Z + 1.75),
         PortPoint(StandLocal.X, StandLocal.Y + 4., StandLocal.Z + 1.75)}, this));
-    After(.1f, [=, this]{ Key(PC, EKeys::E, true); });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::E, false);
+    QuarryRouteTest::After(.1f, [=, this]{ QuarryRouteTest::Key(PC, EKeys::E, true); });
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::E, false);
         TestTrue(TEXT("Boarded the parked ship"), Pilot->IsFlying());
         const FSurveyRouteLeg L = Leg();
         TestEqual(TEXT("After boarding: quarry approach leg"), (int)L.Leg, (int)ESurveyRouteLeg::FlyToQuarry);
@@ -290,13 +290,13 @@ bool FDispatchRouteLegs::RunTest(const FString&)
         Pilot->Heading = Deck.Forward;
     });
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFlyAndSettle>(Pilot, Deck.Centre, 4500., this, TEXT("Apron landing")));
-    After(.15f, [=, this]{
+    QuarryRouteTest::After(.15f, [=, this]{
         FSurveySiteApproach Approach;
         TestTrue(TEXT("Touchdown on the apron"), Pilot->SiteApproach(Approach) && Approach.bTouchdown);
-        Key(PC, EKeys::E, true);
+        QuarryRouteTest::Key(PC, EKeys::E, true);
     });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::E, false);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::E, false);
         TestFalse(TEXT("Disembarked at the quarry"), Pilot->IsFlying());
         const FSurveyRouteLeg L = Leg();
         TestEqual(TEXT("After landing: walk to the sample counter"), (int)L.Leg, (int)ESurveyRouteLeg::WalkToCounter);
@@ -305,8 +305,8 @@ bool FDispatchRouteLegs::RunTest(const FString&)
     });
 
     // --- Restore the session ----------------------------------------------------------------------------
-    After(.1f, [=]{
-        ReleaseAll(PC);
+    QuarryRouteTest::After(.1f, [=]{
+        QuarryRouteTest::ReleaseAll(PC);
         Port->CustomTimeDilation = DilationStart;
         Pilot->Marks = MarksStart;
         Pilot->Destination = DestinationStart;

@@ -64,6 +64,7 @@ public:
     FVector GuidanceTarget(FString* Label = nullptr) const;
     friend class FExchangeToQuarryRoute;
     friend class FDispatchRouteLegs;
+    friend class FRouteWayfinding;
     friend class QuarryRouteTest::FWalkRoute; // turns the view like mouse-look
     // --- end field route -----------------------------------------------------
 private:

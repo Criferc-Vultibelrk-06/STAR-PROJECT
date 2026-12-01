@@ -81,7 +81,7 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
     const int64 GenerationStart = Pilot->SaveGeneration;
     const FString Slot = TEXT("SurveyTest_RouteQuarry");
     auto ClearSlots = [Slot]{ for (int I = 0; I < 2; ++I) UGameplayStatics::DeleteGameInSlot(Slot + FString::FromInt(I), 0); };
-    ReleaseAll(PC);
+    QuarryRouteTest::ReleaseAll(PC);
     if (Pilot->bFlying)
     {
         Pilot->bFlying = false;
@@ -91,9 +91,9 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
 
     // --- Dispatch at the Exchange counter ----------------------------------------------------
     Pilot->SetActorLocation(Exchange->ServicePoint());
-    Key(PC, EKeys::F, true);
-    After(.2f, [=, this]{
-        Key(PC, EKeys::F, false);
+    QuarryRouteTest::Key(PC, EKeys::F, true);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::F, false);
         const bool Dispatched = Pilot->Marks.IsValidIndex(Pilot->Destination - 20)
             && Pilot->Marks[Pilot->Destination - 20].Source == TEXT("Exchange dispatch");
         TestTrue(TEXT("Exchange counter dispatches the quarry waypoint"), Dispatched);
@@ -101,10 +101,10 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
             FVector::Dist(Pilot->TargetPosition(), Quarry->ServicePoint()) < 300.);
         // Board the parked ship, then start on approach about 400 m west of the yard.
         Pilot->SetActorLocation(Pilot->ShipPosition());
-        Key(PC, EKeys::E, true);
+        QuarryRouteTest::Key(PC, EKeys::E, true);
     });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::E, false);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::E, false);
         TestTrue(TEXT("Boarded for the quarry flight"), Pilot->IsFlying());
         const FVector Start = Deck.Centre - Deck.Forward * 40000. + Deck.Up * (12000. + SurveyHull::ShipHeight);
         Pilot->SetActorLocation(Start);
@@ -125,7 +125,7 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
     if (!TestTrue(TEXT("Outcrop top found for the rock landing"), FoundRock)) return false;
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFlyAndSettle>(
         Pilot, RockTop.ImpactPoint, 2500., this, TEXT("Rock landing")));
-    After(.15f, [=, this]{
+    QuarryRouteTest::After(.15f, [=, this]{
         FSurveySiteApproach Site;
         const bool Guided = Pilot->SiteApproach(Site);
         const double LegsAboveRock = (Pilot->GetActorLocation().Size() - SurveyHull::ShipHeight) - RockTop.ImpactPoint.Size();
@@ -134,10 +134,10 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
         TestTrue(TEXT("Hull came down on the outcrop"), Guided && FMath::Abs(LegsAboveRock) < 150.);
         TestFalse(TEXT("Touchdown rejected on rock beside the apron"), Site.bTouchdown);
         TestFalse(TEXT("Rock does not count as apron contact"), Quarry->SupportsShip(Pilot->GetActorTransform()));
-        Key(PC, EKeys::SpaceBar, true);
+        QuarryRouteTest::Key(PC, EKeys::SpaceBar, true);
     });
-    After(1.2f, [=, this]{
-        Key(PC, EKeys::SpaceBar, false);
+    QuarryRouteTest::After(1.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::SpaceBar, false);
         // Hover just above the deck centre: over the apron but beyond the leg tolerance.
         Pilot->SetActorLocation(Deck.Centre + Deck.Up * (SurveyHull::ShipHeight + 150.));
         FSurveySiteApproach Site;
@@ -148,21 +148,21 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
         Pilot->Pitch = -18.;
         Pilot->Heading = (Deck.Forward * 6000. + Deck.Right() * 2500.).GetSafeNormal();
     });
-    After(.6f, []{ FScreenshotRequest::RequestScreenshot(TEXT("QuarryApronApproach.png"), false, false); });
-    After(.3f, [=]{ Pilot->Pitch = 0.; Pilot->Heading = Deck.Forward; });
+    QuarryRouteTest::After(.6f, []{ FScreenshotRequest::RequestScreenshot(TEXT("QuarryApronApproach.png"), false, false); });
+    QuarryRouteTest::After(.3f, [=]{ Pilot->Pitch = 0.; Pilot->Heading = Deck.Forward; });
 
     // --- Fly onto the apron with the normal controls --------------------------------------------
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFlyAndSettle>(
         Pilot, Deck.Centre, 4500., this, TEXT("Apron landing")));
-    After(.4f, []{ FScreenshotRequest::RequestScreenshot(TEXT("QuarryApronTouchdown.png"), false, false); });
-    After(.3f, [=, this]{
+    QuarryRouteTest::After(.4f, []{ FScreenshotRequest::RequestScreenshot(TEXT("QuarryApronTouchdown.png"), false, false); });
+    QuarryRouteTest::After(.3f, [=, this]{
         FSurveySiteApproach Site;
         TestTrue(TEXT("Touchdown confirmed on the quarry apron"), Pilot->SiteApproach(Site) && Site.bTouchdown);
         TestTrue(TEXT("All four legs rest on the apron"), Quarry->SupportsShip(Pilot->GetActorTransform()));
-        Key(PC, EKeys::E, true);
+        QuarryRouteTest::Key(PC, EKeys::E, true);
     });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::E, false);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::E, false);
         TestFalse(TEXT("Pilot disembarks on the apron"), Pilot->IsFlying());
         FHitResult Floor;
         const FVector P = Pilot->GetActorLocation(), Up = P.GetSafeNormal();
@@ -181,13 +181,13 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
         SiteFrame.TransformPosition(FVector(-2.4, -1.2, 1.85) * 100.),
         Quarry->ServicePoint()};
     FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FWalkRoute>(Pilot, Walk, this));
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         TestTrue(TEXT("Walked to the sample counter"),
             FVector::DistSquared(Pilot->GetActorLocation(), Quarry->ServicePoint()) <= FMath::Square(220.));
-        Key(PC, EKeys::F, true);
+        QuarryRouteTest::Key(PC, EKeys::F, true);
     });
-    After(.2f, [=, this]{
-        Key(PC, EKeys::F, false);
+    QuarryRouteTest::After(.2f, [=, this]{
+        QuarryRouteTest::Key(PC, EKeys::F, false);
         const bool Logged = Pilot->Marks.IsValidIndex(Pilot->Destination - 20)
             && Pilot->Marks[Pilot->Destination - 20].Source == TEXT("Quarry core record");
         TestTrue(TEXT("Basalt core recorded at the counter"), Logged
@@ -195,7 +195,7 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
     });
 
     // --- Checkpoint the quarry state in an isolated slot and restore it --------------------------
-    After(.1f, [=, this]{
+    QuarryRouteTest::After(.1f, [=, this]{
         ClearSlots();
         Pilot->Profile = Slot;
         Pilot->bCheckpointEnabled = true;
@@ -226,7 +226,7 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
     });
 
     // --- Reference frame of the apron for review, then restore the session -----------------------
-    After(.1f, [=]{
+    QuarryRouteTest::After(.1f, [=]{
         auto* Camera = World->SpawnActor<ACameraActor>();
         const FVector Eye = Deck.Centre - Deck.Forward * 3200. - Deck.Right() * 2600. + Deck.Up * 1400.;
         const FVector Aim = Quarry->ServicePoint() - Deck.Forward * 400.;
@@ -234,12 +234,12 @@ bool FExchangeToQuarryRoute::RunTest(const FString&)
         PC->SetViewTarget(Camera);
         Camera->Tags.Add(TEXT("QuarryRouteReview"));
     });
-    After(.8f, []{ FScreenshotRequest::RequestScreenshot(TEXT("QuarryApron.png"), false, false); });
-    After(.3f, [=]{
+    QuarryRouteTest::After(.8f, []{ FScreenshotRequest::RequestScreenshot(TEXT("QuarryApron.png"), false, false); });
+    QuarryRouteTest::After(.3f, [=]{
         for (TActorIterator<ACameraActor> It(World); It; ++It)
             if (It->Tags.Contains(TEXT("QuarryRouteReview"))) It->Destroy();
         PC->SetViewTarget(Pilot);
-        ReleaseAll(PC);
+        QuarryRouteTest::ReleaseAll(PC);
         Pilot->Marks = MarksStart;
         Pilot->Destination = DestinationStart;
         Pilot->bFlying = FlyingStart;
