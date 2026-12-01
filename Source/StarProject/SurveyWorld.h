@@ -8,6 +8,7 @@ class UDirectionalLightComponent;
 class USkyAtmosphereComponent;
 class UVolumetricCloudComponent;
 class UStaticMeshComponent;
+class UAtmosphereVisualComponent;
 
 // Fixed fine boundaries on both LODs keep neighbouring tiles watertight.
 UCLASS()
@@ -23,6 +24,8 @@ public:
     int32 FineCount() const;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<USkyAtmosphereComponent> Atmosphere;
     UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UVolumetricCloudComponent> Clouds;
+    // Cloud material, aerosol, cloud-shadow and regional haze presentation (AtmosphereVisuals.h).
+    UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<UAtmosphereVisualComponent> Visuals;
     // Vertical extinction optical depth of suspended dust at the reference surface.
     UPROPERTY(EditAnywhere, Category="Atmosphere", meta=(ClampMin="0", UIMax="1"))
     float DustOpticalDepth = .075f;

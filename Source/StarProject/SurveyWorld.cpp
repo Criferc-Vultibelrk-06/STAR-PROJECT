@@ -1,4 +1,5 @@
 #include "SurveyWorld.h"
+#include "AtmosphereVisuals.h"
 #include "SurveyAtmosphereModel.h"
 #include "SurveyTerrain.h"
 #include "Components/DirectionalLightComponent.h"
@@ -53,6 +54,7 @@ ASurveyPlanet::ASurveyPlanet()
     Clouds->SetupAttachment(RootComponent);
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> CloudMaterial(TEXT("/Game/Survey/Atmosphere/M_BasinCloud"));
     if (CloudMaterial.Succeeded()) Clouds->SetMaterial(CloudMaterial.Object);
+    Visuals = CreateDefaultSubobject<UAtmosphereVisualComponent>(TEXT("AtmosphereVisuals"));
     PrimaryActorTick.bCanEverTick=true;
     PrimaryActorTick.TickInterval=.1f;
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Game/Survey/M_Regolith"));
