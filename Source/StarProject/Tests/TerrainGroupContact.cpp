@@ -3,7 +3,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "../Prototype/TerrainGroups.h"
 #include "../Prototype/TerrainGroupSphere.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/WorldSettings.h"
 #include "ProceduralMeshComponent.h"
@@ -58,7 +61,9 @@ bool FindBlendedSeam(ATerrainGroupSphere& Sphere, FLandingSite (&Sites)[2])
                     continue;
                 }
                 const float Weight = FMath::Max(Other->Sample.DominantWeight, Here.Sample.DominantWeight);
-                if (Other->Chunk != Chunk && Other->Sample.Family != Here.Sample.Family && Weight < BestWeight)
+                if (Other->Chunk != Chunk && Other->Sample.Family != Here.Sample.Family && Weight < BestWeight
+                    && Other->Normal.Dot(Other->Center.GetSafeNormal()) > .85
+                    && Here.Normal.Dot(Here.Center.GetSafeNormal()) > .85)
                 {
                     Sites[0] = *Other;
                     Sites[1] = Here;
@@ -68,6 +73,58 @@ bool FindBlendedSeam(ATerrainGroupSphere& Sphere, FLandingSite (&Sites)[2])
             }
     }
     return Found;
+}
+
+bool WalkAcrossSeam(FTestWorldWrapper& Scene, const FLandingSite (&Sites)[2], FAutomationTestBase& Test)
+{
+    // An ordinary CharacterMovement capsule walks from one triangle centroid to the
+    // other with body-local gravity. After spawning, only movement input drives it.
+    UWorld* World = Scene.GetTestWorld();
+    const FVector Up = Sites[0].Center.GetSafeNormal();
+    const FTransform Start(FRotationMatrix::MakeFromZX(Up, Sites[1].Center - Sites[0].Center).ToQuat(),
+        Sites[0].Center + Up * 90.);
+    auto* Walker = World->SpawnActorDeferred<ACharacter>(ACharacter::StaticClass(), Start,
+        nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if (!Test.TestNotNull(TEXT("Spawn walking capsule"), Walker)) return false;
+    Walker->GetCapsuleComponent()->InitCapsuleSize(18.f, 54.f);
+    UCharacterMovementComponent* Movement = Walker->GetCharacterMovement();
+    Movement->bRunPhysicsWithNoController = true;
+    Movement->MaxWalkSpeed = 150.f;
+    Movement->SetGravityDirection(-Up);
+    Walker->FinishSpawning(Start);
+    for (int32 Frame = 0; Frame < 90; ++Frame) Scene.TickTestWorld(1.f / 60.f);
+
+    const auto OnChunk = [&](const FLandingSite& Site)
+    {
+        return Movement->IsMovingOnGround() && Movement->CurrentFloor.IsWalkableFloor()
+            && Movement->CurrentFloor.HitResult.GetComponent() == Site.Chunk;
+    };
+    const bool StartedOnFirst = OnChunk(Sites[0]);
+    bool KeptContact = true, ArrivedOnSecond = false;
+    int32 Steps = 0;
+    for (; StartedOnFirst && Steps < 900; ++Steps)
+    {
+        const FVector Position = Walker->GetActorLocation(), Radial = Position.GetSafeNormal();
+        const FVector ToGoal = FVector::VectorPlaneProject(Sites[1].Center - Position, Radial);
+        if (ToGoal.Size() < 10. && OnChunk(Sites[1]))
+        {
+            ArrivedOnSecond = true;
+            break;
+        }
+        Movement->SetGravityDirection(-Radial);
+        Walker->AddMovementInput(ToGoal.GetSafeNormal(), 1.f, true);
+        Scene.TickTestWorld(1.f / 60.f);
+        if (!OnChunk(Sites[0]) && !OnChunk(Sites[1]))
+        {
+            KeptContact = false;
+            break;
+        }
+    }
+    Test.AddInfo(FString::Printf(TEXT("Character walk %s -> %s: %d input ticks, start support %d, continuous support %d, arrived %d"),
+        *Sites[0].Chunk->GetName(), *Sites[1].Chunk->GetName(), Steps, StartedOnFirst, KeptContact, ArrivedOnSecond));
+    Walker->Destroy();
+    return Test.TestTrue(TEXT("Character walks across the blended family and face boundary with continuous floor contact"),
+        StartedOnFirst && KeptContact && ArrivedOnSecond);
 }
 }
 
@@ -137,6 +194,7 @@ bool FTerrainGroupLandingTest::RunTest(const FString&)
                 *Label, Site.Sample.DominantWeight, TriangleError, Clearance, Speed));
             Probe->Destroy();
         }
+        WalkAcrossSeam(Scene, Sites, *this);
         Sphere->Destroy();
     }
     return true;
