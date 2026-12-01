@@ -201,7 +201,7 @@ bool FTerrainGroupRefinementTest::RunTest(const FString&)
         {
             return TerrainGroups::Sample(Planet, Dir(Arc)).HeightCm + Planet.RadiusCm - TargetRadius;
         };
-        const double Lo = .40*HalfWidth, Hi = 1.30*HalfWidth;
+        const double Lo = 0., Hi = 1.30*HalfWidth;
         const double Exact = ContourAngle(Lo, Hi, Reference);
         if (Exact < 0.) continue;
         const auto S = TerrainGroups::Sample(Planet, Dir(Exact));
@@ -212,7 +212,11 @@ bool FTerrainGroupRefinementTest::RunTest(const FString&)
         {
             const auto Projected = [&](double Arc) { return RenderedRadius(*Surfaces[L], Dir(Arc)) - TargetRadius; };
             const double At = ContourAngle(Lo, Hi, Projected);
-            if (At < 0.) { AddError(TEXT("Missing rendered half-relief scarp crossing")); return false; }
+            if (At < 0.)
+            {
+                AddError(FString::Printf(TEXT("Missing rendered half-relief crossing on mesh %d at bearing %d"), L, I));
+                return false;
+            }
             const double ErrorCm = FMath::Abs(At - Exact) * Planet.RadiusCm;
             SumSquared[L] += ErrorCm * ErrorCm;
             if (ErrorCm > Worst[L])
