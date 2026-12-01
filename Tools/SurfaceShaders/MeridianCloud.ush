@@ -1,0 +1,98 @@
+// Meridian cloud deck: extinction (1/m) for the UE volumetric cloud renderer.
+// Body of the Custom node in /Game/Survey/Atmosphere/M_MeridianCloud, built by
+// Tools/CreateMeridianCloud.py. Every distance here is in kilometres.
+//
+// Inputs (see Docs/AtmosphericVisualDevelopment.md for units and ranges):
+//   P      position relative to the planet centre, km. The graph forms it from the
+//          absolute (LWC) world position minus PlanetCenter, so it stays precise
+//          wherever the planet sits in the world.
+//   Body   local-to-world rotation of the planet (quaternion xyzw); P is rotated into the
+//          body frame so the pattern stays fixed to a rotating planet.
+//   Layer  x RadiusKm (datum)  y BaseKm  z TopKm (both above datum)  w BaseSoftnessKm
+//   Cover  x Coverage 0-1  y Extinction 1/m at full density  z Cumuliform 0-1  w Erosion 0-1
+//   Wind   xyz pattern displacement, km, planet frame (integrated on the CPU)  w Evolution phase
+//   Scale  x WeatherScaleKm  y ShapeTileKm  z DetailTileKm
+//          w view mode: 1 full, 0 no edge erosion, 2 constant layer, 3 weather envelope only
+//   Sun    xyz unit vector toward the star, planet frame  w AmbientStrength
+//   Noise  VT_CloudNoise (R Perlin-Worley, GBA Worley fBm at 4, 8, 16 cells per tile)
+// Outputs: return value = extinction, HeightFraction (0 base, 1 top), Ambient (rgb fill).
+struct MeridianCloudField
+{
+    float Remap(float v, float lo, float hi, float a, float b)
+    {
+        return a + (v - lo) / max(hi - lo, 1e-4) * (b - a);
+    }
+};
+MeridianCloudField F;
+HeightFraction = 0.;
+Ambient = 0.;
+
+// Body frame: rotate by the conjugate of the body quaternion.
+float3 qv = -Body.xyz;
+P = P + 2. * cross(qv, cross(qv, P) + Body.w * P);
+float r = length(P);
+float alt = r - Layer.x;
+float thickness = max(Layer.z - Layer.y, .1);
+float h = (alt - Layer.y) / thickness;
+if (h <= 0. || h >= 1.) return 0.;
+if (Scale.w > 1.5 && Scale.w < 2.5) return Cover.y * .25; // debug: uniform layer
+float3 dir = P / r;
+
+// 1. Weather mask, planetary scale. Sampled on the datum sphere so a column shares one
+//    value through the layer and the cloud shadow lines up with the cloud above it.
+//    Two lookups into the same noise volume at incommensurate tilings (3.7x and 1.3x the
+//    weather scale, about 700 and 250 km) do not repeat around the planet; the first one
+//    also warps the second. Two texture fetches replace ~40 ALU hashes per ray-march step.
+float3 w = dir * Layer.x + Wind.xyz;
+float4 wa = Noise.SampleLevel(NoiseSampler, w / (Scale.x * 3.7), 0.);
+// Regional cells evolve slowly in place (Wind.w) in addition to drifting with the wind.
+float4 wb = Noise.SampleLevel(NoiseSampler, w / (Scale.x * 1.3) + (wa.gba - .5) * .45
+    + Wind.w * float3(.011, .007, .013), 0.);
+float warpA = wa.g, warpB = wb.b;
+float field = wa.r * .6 + wb.r * .4;                       // mean .53, standard deviation .14
+float coverage = saturate(Cover.x);
+// Regional coverage: banks where the field is high, open sky where it is low.
+float local = saturate(coverage + (field - .53) * 2.6);
+
+// 2. Vertical profile. Cumuliform regions are thick with flat, soft bases and broken tops;
+//    stratiform regions are thinner sheets low in the layer.
+float cumulus = saturate(Cover.z + (warpB - .5) * .9);
+float top = lerp(.42, 1., saturate(local * (.5 + .5 * cumulus)));
+float baseSoft = saturate(Layer.w / thickness);
+float profile = smoothstep(0., baseSoft, h) * (1. - smoothstep(top * lerp(.45, .7, cumulus), top, h));
+float envelope = local * profile;
+if (envelope < .003) return 0.;
+if (Scale.w > 2.5) return envelope * Cover.y * .25;       // debug: weather and profile only
+
+// 3. Cloud bodies from the Perlin-Worley channel, advected with the wind. A region with
+//    coverage c keeps roughly the densest fraction c of the noise, so thin regions break
+//    into separate cells with clear air between them instead of becoming a thinner fog.
+//    The profile enters the threshold too, which rounds the tops and bases of each cell.
+//    The weather warp shifts the tile by up to ~9 km between regions, and a second, 2.9x
+//    larger sample of the same channel varies cell size, so the 13 km tile does not read
+//    as a regular grid from altitude.
+float3 q = P + Wind.xyz + (float3(warpA, warpB, warpA * warpB) - float3(.5, .5, .25)) * 9.;
+float4 s = Noise.SampleLevel(NoiseSampler, q / Scale.y, 0.);
+float big = Noise.SampleLevel(NoiseSampler, q / (Scale.y * 2.9) + .37, 0.).r;
+float cells = s.g * .625 + s.b * .25 + s.a * .125;
+float shape = saturate(((s.r * .62 + big * .38) * (.7 + .3 * cells) - .15) / .55); // spread to about [0, 1]
+float d = saturate(F.Remap(shape, 1. - envelope, 1., 0., 1.));
+
+// 4. Edge erosion, only where there is cloud. Wispy near the base, billowy near the top.
+if (d > 0. && Scale.w > .5)
+{
+    float3 dq = q / Scale.z + (s.gba - .5) * .4;
+    float4 t = Noise.SampleLevel(NoiseSampler, dq, 0.);
+    float detail = t.g * .625 + t.b * .25 + t.a * .125;
+    detail = lerp(detail, 1. - detail, saturate(h * 3.));
+    d = saturate(F.Remap(d, detail * Cover.w * .35, 1., 0., 1.));
+}
+// Condensate loading grows with height inside the cloud.
+d *= lerp(.55, 1., saturate(h * 1.6));
+
+// Ambient sky fill (no SkyLight exists in the survey level). Weighted toward cloud tops,
+// which see more of the sky, and faded on the night side of the planet.
+float day = saturate(dot(dir, Sun.xyz) * 2.5 + .25);
+HeightFraction = h;
+Ambient = float3(.62, .70, .82) * Sun.w * day * lerp(.3, 1., h);
+return d * Cover.y;
