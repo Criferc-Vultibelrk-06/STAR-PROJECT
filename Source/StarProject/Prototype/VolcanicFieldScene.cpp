@@ -95,6 +95,29 @@ namespace VolcanicField
         return Highest * FMath::SmoothStep(0., ApronM, Margin);
     }
 
+    double EasternCrossing(double ReliefM)
+    {
+        // Scan from the plain so a changed outline or a bench cannot select a
+        // crossing on the inner side of the scarp. Distances are physical metres.
+        double Outside = Cell().High.X;
+        while (Outside > MesaEN.X)
+        {
+            double Inside = FMath::Max(MesaEN.X, Outside - 10.);
+            if (AVolcanicFieldScene::ReliefMeters(Inside, MesaEN.Y) > ReliefM)
+            {
+                for (int32 I = 0; I < 16; ++I)
+                {
+                    const double Mid = .5 * (Inside + Outside);
+                    if (AVolcanicFieldScene::ReliefMeters(Mid, MesaEN.Y) > ReliefM) Inside = Mid;
+                    else Outside = Mid;
+                }
+                return .5 * (Inside + Outside);
+            }
+            Outside = Inside;
+        }
+        return MesaEN.X;
+    }
+
     struct FBaseVertex { FVector Normal; FLinearColor Color; };
 
     FLinearColor BaseColor(FVector2D UV, const FBaseVertex (&Corners)[4])
@@ -336,15 +359,20 @@ FVector AVolcanicFieldScene::SitePosition(double E, double N, double HeightAbove
 FVector2D AVolcanicFieldScene::WalkStartEN()
 {
     using namespace VolcanicField;
-    return MesaEN + FVector2D(.5 * DemoPlanet(0).Regions[0].SizeMeters + ApronM + 8.,0.);
+    const double PlannedEast = MesaEN.X + .5 * DemoPlanet(0).Regions[0].SizeMeters + ApronM;
+    // A one-millimetre threshold ignores cancellation residue in a rounded
+    // piecewise-linear art profile long after its apron reaches the native plain.
+    static const double East = FMath::Max3(PlannedEast, EasternCrossing(.001), WalkEndEN().X + ApronM) + 8.;
+    return {East, MesaEN.Y};
 }
 
 FVector2D AVolcanicFieldScene::WalkEndEN()
 {
     using namespace VolcanicField;
-    // In the Meridian mesa fixture the main scarp starts at 0.88 + 0.10
-    // normalised radii. Approach the cliff foot from the clear eastern plain.
-    return MesaEN + FVector2D(.98 * .5 * DemoPlanet(0).Regions[0].SizeMeters,0.);
+    // The outer 16%-of-crown isoline is at the toe of the original mesa's main
+    // scarp. Follow that physical height when a different authored outline is loaded.
+    static const double East = EasternCrossing(.16 * ReliefMeters(MesaEN.X, MesaEN.Y));
+    return {East, MesaEN.Y};
 }
 
 void AVolcanicFieldPilot::BeginPlay()

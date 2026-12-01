@@ -20,7 +20,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Terrain prototype", meta=(ClampMin="0", ClampMax="1"))
     int32 PlanetIndex = 0;
 
-    // Zero reproduces the PR #4 grid. Two permits a local 96 -> 192 -> 384 refinement.
+    // Zero reproduces the PR #4 grid. At two levels, unresolved scarps can subdivide once more.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Terrain prototype", meta=(ClampMin="0", ClampMax="2"))
     int32 RefinementLevels = 2;
 
