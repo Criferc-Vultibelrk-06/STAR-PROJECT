@@ -75,7 +75,8 @@ bool FindBlendedSeam(ATerrainGroupSphere& Sphere, FLandingSite (&Sites)[2])
     return Found;
 }
 
-bool WalkAcrossSeam(FTestWorldWrapper& Scene, const FLandingSite (&Sites)[2], FAutomationTestBase& Test)
+bool WalkAcrossSeam(FTestWorldWrapper& Scene, const TerrainGroups::FPlanet& Planet,
+    const FLandingSite (&Sites)[2], FAutomationTestBase& Test)
 {
     // An ordinary CharacterMovement capsule walks from one triangle centroid to the
     // other with body-local gravity. After spawning, only movement input drives it.
@@ -99,14 +100,17 @@ bool WalkAcrossSeam(FTestWorldWrapper& Scene, const FLandingSite (&Sites)[2], FA
         return Movement->IsMovingOnGround() && Movement->CurrentFloor.IsWalkableFloor()
             && Movement->CurrentFloor.HitResult.GetComponent() == Site.Chunk;
     };
-    const bool StartedOnFirst = OnChunk(Sites[0]);
+    const FVector StartLocation = Walker->GetActorLocation();
+    const bool StartedOnFirst = OnChunk(Sites[0])
+        && TerrainGroups::Sample(Planet, StartLocation).Family == Sites[0].Sample.Family;
     bool KeptContact = true, ArrivedOnSecond = false;
     int32 Steps = 0;
     for (; StartedOnFirst && Steps < 900; ++Steps)
     {
         const FVector Position = Walker->GetActorLocation(), Radial = Position.GetSafeNormal();
         const FVector ToGoal = FVector::VectorPlaneProject(Sites[1].Center - Position, Radial);
-        if (ToGoal.Size() < 10. && OnChunk(Sites[1]))
+        if (ToGoal.Size() < 10. && OnChunk(Sites[1])
+            && TerrainGroups::Sample(Planet, Position).Family == Sites[1].Sample.Family)
         {
             ArrivedOnSecond = true;
             break;
@@ -120,8 +124,9 @@ bool WalkAcrossSeam(FTestWorldWrapper& Scene, const FLandingSite (&Sites)[2], FA
             break;
         }
     }
-    Test.AddInfo(FString::Printf(TEXT("Character walk %s -> %s: %d input ticks, start support %d, continuous support %d, arrived %d"),
-        *Sites[0].Chunk->GetName(), *Sites[1].Chunk->GetName(), Steps, StartedOnFirst, KeptContact, ArrivedOnSecond));
+    Test.AddInfo(FString::Printf(TEXT("Character walk %s -> %s: %.1f cm, %d input ticks, start support %d, continuous support %d, arrived %d"),
+        *Sites[0].Chunk->GetName(), *Sites[1].Chunk->GetName(), FVector::Dist(StartLocation, Walker->GetActorLocation()),
+        Steps, StartedOnFirst, KeptContact, ArrivedOnSecond));
     Walker->Destroy();
     return Test.TestTrue(TEXT("Character walks across the blended family and face boundary with continuous floor contact"),
         StartedOnFirst && KeptContact && ArrivedOnSecond);
@@ -194,7 +199,7 @@ bool FTerrainGroupLandingTest::RunTest(const FString&)
                 *Label, Site.Sample.DominantWeight, TriangleError, Clearance, Speed));
             Probe->Destroy();
         }
-        WalkAcrossSeam(Scene, Sites, *this);
+        WalkAcrossSeam(Scene, TerrainGroups::DemoPlanet(P), Sites, *this);
         Sphere->Destroy();
     }
     return true;

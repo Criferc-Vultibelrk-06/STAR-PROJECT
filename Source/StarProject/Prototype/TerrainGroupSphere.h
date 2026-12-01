@@ -22,7 +22,7 @@ public:
     UFUNCTION(BlueprintCallable, CallInEditor, Category="Terrain prototype")
     void RebuildSurface();
 
-    static constexpr int32 CellsPerFace = 48;
+    static constexpr int32 CellsPerFace = 96;
 
 private:
     UPROPERTY()
