@@ -111,13 +111,30 @@ def bind_fixture_material(material, source_path, path, mixed):
     source_node = edit.get_material_property_input_node(donor,prop.MP_BASE_COLOR)
     source = source_node.get_editor_property("code")
     shaders = Path(__file__).parent / "SurfaceShaders"
-    code = source
+    # Reuse the PR8 TileOrigin parameter already connected to the relative position subgraph.
+    inputs = list(surface.get_editor_property("inputs"))
+    names = [str(pin.get_editor_property("input_name")) for pin in inputs]
+    nodes = edit.get_inputs_for_material_expression(material, surface)
+    relative = nodes[names.index("P")]
+    tile_origin = next(n for n in edit.get_inputs_for_material_expression(material, relative)
+                       if isinstance(n, ue.MaterialExpressionVectorParameter)
+                       and str(n.get_editor_property("parameter_name")) == "TileOrigin")
+    if "FieldTileOrigin" not in names:
+        pin = ue.CustomInput()
+        pin.set_editor_property("input_name", "FieldTileOrigin")
+        inputs.append(pin)
+        surface.set_editor_property("inputs", inputs)
+    connect(tile_origin, "RGB", surface, "FieldTileOrigin")
+    # Subtract the constant world translations before adding the camera-relative position.
+    anchor = "float3 q = P * .01;"
+    assert source.count(anchor) == 1
+    code = source.replace(anchor, "float3 translatedOrigin = WSSubtractDemote("
+                          "WSNegate(GetPreViewTranslation(Parameters)), WSPromote(FieldTileOrigin.xyz));\n"
+                          "float3 q = (GetTranslatedWorldPosition(Parameters) + translatedOrigin) * .01;")
     for anchor, snippet in [("// Rock: column sides", "VolcanicFieldProjection.ush"),
                             ("// Large-scale variation", "VolcanicFieldFilter.ush")]:
         assert code.count(anchor) == 1
         code = code.replace(anchor, (shaders / snippet).read_text(encoding="utf-8-sig") + "\n" + anchor)
-    inputs = list(surface.get_editor_property("inputs"))
-    names = [str(pin.get_editor_property("input_name")) for pin in inputs]
     if "FieldDetail" not in names:
         pin=ue.CustomInput()
         pin.set_editor_property("input_name","FieldDetail")
