@@ -5,11 +5,13 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/HUD.h"
 #include "SurveyJournal.h"
+#include "SurveyRoute.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
 class ASurveyPort;
 class ASurveySettlement;
+namespace QuarryRouteTest { class FWalkRoute; }
 
 UCLASS()
 class ASurveyPawn : public APawn
@@ -52,6 +54,20 @@ public:
     double Altitude() const;
     double SurfaceClearance() const;
     FVector ShipPosition() const { return Ship->GetActorLocation(); }
+
+    // --- Field route (SurveyRoute.cpp) ---------------------------------------
+    // Landing guidance for the authored site that holds the selected waypoint.
+    // Reads the current destination; never changes it or the journal.
+    bool SiteApproach(FSurveySiteApproach& Out) const;
+    // Current leg of a selected Exchange dispatch; false when no dispatch is selected.
+    bool RouteLeg(FSurveyRouteLeg& Out) const;
+    // HUD target: the route leg while one is active, otherwise the journal destination.
+    FVector GuidanceTarget(FString* Label = nullptr) const;
+    friend class FExchangeToQuarryRoute;
+    friend class FDispatchRouteLegs;
+    friend class FRouteWayfinding;
+    friend class QuarryRouteTest::FWalkRoute; // turns the view like mouse-look
+    // --- end field route -----------------------------------------------------
 private:
     friend class ASurveyHUD;
     friend class FDeveloperMenuActions;
@@ -96,6 +112,7 @@ class ASurveyHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     void DrawAtmosphereInstruments(const ASurveyPawn& Pilot);
+    void DrawSiteApproach(const ASurveyPawn& Pilot, const FSurveySiteApproach& Site); // SurveyRoute.cpp
 };
 
 UCLASS()
