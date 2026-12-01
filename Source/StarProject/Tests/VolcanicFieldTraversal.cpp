@@ -354,12 +354,20 @@ bool FVolcanicFieldTraversal::RunTest(const FString&)
     const FVector2D From = EastNorth(WalkStart), To = EastNorth(Pilot->GetActorLocation());
     const double FirstRelief = Field->ReliefMeters(From.X, From.Y), LastRelief = Field->ReliefMeters(To.X, To.Y);
     const double CrownRelief = Field->ReliefMeters(CrownEN.X, CrownEN.Y);
+    auto EastSlope = [&](double East)
+    {
+        const double Rise = Field->ReliefMeters(East-.5,To.Y)-Field->ReliefMeters(East+.5,To.Y);
+        return FMath::RadiansToDegrees(FMath::Atan(Rise));
+    };
+    const double EndSlope = EastSlope(To.X), WallSlope = EastSlope(To.X-6.);
+    AddInfo(FString::Printf(TEXT("Eastern transect: %.3f degrees at standing foot, %.3f degrees 6 m towards the crown"),EndSlope,WallSlope));
     AddInfo(FString::Printf(TEXT("Walked %.2f m across apron, relief %.3f -> %.3f m (%.1f%% of crown), east %.2f -> %.2f m, max eye error %.4f cm, %d visible probes, max facet/collision error %.4f cm"),
         FVector2D::Distance(From, To), FirstRelief, LastRelief, 100. * LastRelief / CrownRelief, From.X, To.X,
         WorstEyeError, Samples, WorstFacetError));
     return TestTrue(TEXT("Pilot walked across the full apron to the scarp foot with continuous 2 cm support; vessel stayed parked"),
         !Pilot->IsFlying() && FVector2D::Distance(To, Inside) < 1. && FVector2D::Distance(From, To) > 680.
-        && FirstRelief < .05 && LastRelief > 10. && LastRelief > .14 * CrownRelief
+        && FirstRelief < .05 && LastRelief > .30*CrownRelief && LastRelief < .40*CrownRelief
+        && EndSlope >= 20. && EndSlope < 45. && WallSlope > 50.
         && Samples >= 20 && WorstEyeError <= ContactToleranceCm
         && WorstFacetError <= ContactToleranceCm && Pilot->ShipPosition().Equals(Parked, .1));
 }

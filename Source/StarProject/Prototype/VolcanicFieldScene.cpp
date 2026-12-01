@@ -194,12 +194,12 @@ namespace VolcanicField
     }
 
     void BuildLOD(UProceduralMeshComponent& Component, bool bNear,
-        const FBaseVertex (&Base)[4])
+        const FBaseVertex (&Base)[4], bool bOverview = false)
     {
         const FCell& Domain = Cell();
         const FVector Origin = Domain.Corners[0];
         Component.SetRelativeLocation(Origin);
-        constexpr int32 Cells = 96;
+        const int32 Cells = bOverview ? 192 : 96;
         const int32 Last = Cells * TerrainAdaptiveMesh::CellSpan;
         auto Sample = [&](FIntVector Key) -> TerrainAdaptiveMesh::FSample
         {
@@ -218,7 +218,10 @@ namespace VolcanicField
             return {Up*R - Origin, H * 100., Weights, BaseColor(UV, Base)};
         };
         const TerrainAdaptiveMesh::FPatch Patch{{0,0,0},{1,0,0},{0,1,0},{Cells,Cells}};
-        auto Mesh = TerrainAdaptiveMesh::BuildField(Patch, Sample, bNear);
+        // At the 36 km overview distance, use the same spherical height, apron,
+        // normal samples, materials and perimeter, with a one-metre midpoint tolerance.
+        auto Mesh = bOverview ? TerrainAdaptiveMesh::Build(MakeArrayView(&Patch,1),Sample,2,100.,100.)
+            : TerrainAdaptiveMesh::BuildField(Patch, Sample, bNear);
         // Area-weighted triangle normals depend on diagonal direction on narrow benches.
         // Use derivatives of this exact sampled profile for the shading normal on the field.
         // Both LODs then shade the same body-space point identically even in the native plain.
@@ -314,6 +317,23 @@ void AVolcanicFieldScene::PrepareField()
         }
     }
     ensureMsgf(false,TEXT("Volcanic field could not find its two original Meridian facets"));
+}
+
+bool AVolcanicFieldScene::BuildStreamingOverview(UProceduralMeshComponent& Target) const
+{
+    if (!ParentTile || !NativeIndices.IsValidIndex(NativeCellIndex+5)) return false;
+    const FProcMeshSection* Tile=ParentTile->GetProcMeshSection(0);
+    if (!Tile) return false;
+    VolcanicField::FBaseVertex Base[4];
+    constexpr int32 CornerIndex[] = {0,2,1,5}; // A,C,B; B,C,D
+    for (int32 J=0; J<4; ++J)
+    {
+        const auto& V=Tile->ProcVertexBuffer[NativeIndices[NativeCellIndex+CornerIndex[J]]];
+        Base[J]={V.Normal,V.Color.ReinterpretAsLinear()};
+    }
+    for (int32 Slot=0; Slot<3; ++Slot) Target.SetMaterial(Slot,NearField->GetMaterial(Slot));
+    VolcanicField::BuildLOD(Target,false,Base,true);
+    return Target.GetNumSections()==3;
 }
 
 void AVolcanicFieldScene::SetGroupEnabled(bool bEnabled)
@@ -448,9 +468,33 @@ FVector2D AVolcanicFieldScene::WalkStartEN()
 FVector2D AVolcanicFieldScene::WalkEndEN()
 {
     using namespace VolcanicField;
-    // The outer 16%-of-crown isoline is at the toe of the original mesa's main
-    // scarp. Follow that physical height when a different authored outline is loaded.
-    static const double East = EasternCrossing(.16 * ReliefMeters(MesaEN.X, MesaEN.Y));
+    // Walk inward from the plain until the east transect turns from talus to
+    // cliff. Stand three metres outside that bend, on the walkable side.
+    static const double East = []
+    {
+        auto IsCliff = [](double E)
+        {
+            constexpr double HalfStepM = .5;
+            const double Rise = ReliefMeters(E-HalfStepM,MesaEN.Y)-ReliefMeters(E+HalfStepM,MesaEN.Y);
+            return Rise/(2.*HalfStepM) > 1.; // forty-five degrees along the transect
+        };
+        double Outside = Cell().High.X;
+        for (double Inside = Outside-2.; Inside > MesaEN.X; Inside -= 2.)
+        {
+            if (IsCliff(Inside))
+            {
+                for (int32 I=0; I<16; ++I)
+                {
+                    const double Mid = .5*(Outside+Inside);
+                    if (IsCliff(Mid)) Inside=Mid; else Outside=Mid;
+                }
+                return .5*(Outside+Inside) + 3.;
+            }
+            Outside = Inside;
+        }
+        ensureMsgf(false,TEXT("No talus-to-cliff break on the field's eastern walk"));
+        return Outside;
+    }();
     return {East, MesaEN.Y};
 }
 

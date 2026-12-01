@@ -16,6 +16,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMemory.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -50,13 +51,14 @@ struct FGroup
     FLinearColor Colors[4];
     FVector Normals[4];
     UProceduralMeshComponent* Tile = nullptr;
+    UProceduralMeshComponent* Ground = nullptr;
     TArray<UProceduralMeshComponent*> Surfaces;
     TUniquePtr<FPayload> Payload;
     int32 NextShard=0, NextLayer=0, NextRock=0;
     bool bResident=false, bRetiring=false;
     double RequestTime=0.;
     FVector Landmark;
-    FProcMeshSection Original, Cut;
+    FProcMeshSection Cut;
     TArray<UHierarchicalInstancedStaticMeshComponent*> Beds;
     FPlane Planes[2];
     int32 InstanceCount = 0;
@@ -102,8 +104,7 @@ bool FindCell(ASurveyPlanet& Planet, int32 X, int32 Y, FGroup& G)
         {
             if (FMemory::Memcmp(Fine->ProcIndexBuffer.GetData()+I,Expected,sizeof(Expected))) continue;
             G.Tile = Tile;
-            G.Original = *Fine;
-            G.Cut = G.Original;
+            G.Cut = *Fine;
             G.Cut.ProcIndexBuffer.RemoveAt(I,6);
             return true;
         }
@@ -111,15 +112,42 @@ bool FindCell(ASurveyPlanet& Planet, int32 X, int32 Y, FGroup& G)
     return false;
 }
 
-void ApplyCell(FGroup& G, bool bCut)
+// Split the two original native faces out once. The zero, one and three group
+// flights share this exact surround and fallback. Switching it never recooks the tile.
+void PrepareGround(FGroup& G,ASurveyPlanet& Planet)
 {
-    auto Native = bCut ? G.Cut : G.Original;
-    const bool bFine = G.Tile->IsMeshSectionVisible(0);
-    Native.bSectionVisible = bFine;
-    G.Tile->SetProcMeshSection(0,Native);
-    Native.bEnableCollision = false;
-    Native.bSectionVisible = !bFine;
-    G.Tile->SetProcMeshSection(1,Native);
+    const bool Fine=G.Tile->IsMeshSectionVisible(0);
+    G.Cut.bSectionVisible=Fine;
+    G.Tile->SetProcMeshSection(0,G.Cut);
+    G.Cut.bEnableCollision=false;
+    G.Cut.bSectionVisible=!Fine;
+    G.Tile->SetProcMeshSection(1,G.Cut);
+    G.Ground=NewObject<UProceduralMeshComponent>(&Planet);
+    G.Ground->SetupAttachment(Planet.GetRootComponent());
+    G.Ground->SetRelativeLocation(G.Origin);
+    G.Ground->SetMaterial(0,G.Tile->GetMaterial(0));
+    G.Ground->SetCollisionProfileName(TEXT("BlockAll"));
+    G.Ground->SetCollisionResponseToChannel(ECC_GameTraceChannel1,ECR_Ignore);
+    G.Ground->bUseComplexAsSimpleCollision=true;
+    FProcMeshSection Native;
+    Native.bEnableCollision=true;
+    for (int32 J=0; J<4; ++J)
+    {
+        auto& Vertex=Native.ProcVertexBuffer.AddDefaulted_GetRef();
+        Vertex.Position=G.Corners[J]-G.Origin;
+        Vertex.Normal=G.Normals[J];
+        Vertex.Color=G.Colors[J].ToFColor(false);
+        Native.SectionLocalBox+=Vertex.Position;
+    }
+    Native.ProcIndexBuffer={0,2,1,1,2,3};
+    G.Ground->SetProcMeshSection(0,Native);
+    G.Ground->RegisterComponent();
+}
+
+void UseNativeGround(FGroup& G,bool bNative)
+{
+    G.Ground->SetMeshSectionVisible(0,bNative);
+    G.Ground->SetCollisionEnabled(bNative ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
 // Run-local binary payload. Each file is generated and consumed by this UE executable.
@@ -161,6 +189,8 @@ FVector Reproject(FVector Old,const FGroup& Original,const FGroup& Dest)
     const FVector Up=Reflected.GetSafeNormal();
     return Reflected+(BaseRadius(Up,Dest)-BaseRadius(Old.GetSafeNormal(),Original))*Up;
 }
+
+#include "VolcanicStreamingAccuracy.h"
 
 bool Bake(UProceduralMeshComponent& Template, const TArray<UHierarchicalInstancedStaticMeshComponent*>& SourceBeds,
     const FGroup& Original,FGroup& G)
@@ -285,7 +315,18 @@ public:
         IFileManager::Get().MakeDirectory(*Dir,true);
         auto* Source = Planet->GetWorld()->SpawnActor<AVolcanicFieldScene>();
         if (!Source) return false;
-        auto* Template=Source->MeshForDetail(true);
+        auto* Reference=Source->MeshForDetail(true);
+        const bool FullDetail=FParse::Param(FCommandLine::Get(),TEXT("VolcanicStreamFullDetail"));
+        auto* Overview=NewObject<UProceduralMeshComponent>(Source);
+        auto* Template=FullDetail ? Reference : Overview;
+        if (!FullDetail)
+        {
+            Overview->SetupAttachment(Source->GetRootComponent());
+            Overview->SetVisibility(false);
+            Overview->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Overview->RegisterComponent();
+            if (!Source->BuildStreamingOverview(*Overview)) {Test.AddError(TEXT("Could not build overview from the field sampler")); return false;}
+        }
         TArray<UHierarchicalInstancedStaticMeshComponent*> SourceBeds;
         for (auto* Component : Source->GetComponentsByTag(UHierarchicalInstancedStaticMeshComponent::StaticClass(),TEXT("VolcanicDressing")))
         {
@@ -310,18 +351,25 @@ public:
             Good=FindCell(*Planet,X,Y,G);
             if (!Good) { Test.AddError(FString::Printf(TEXT("Missing native indexed cell (%d,%d) in planet's %d tiles"),X,Y,Planet->GetTiles().Num())); break; }
             UE_LOG(LogTemp,Display,TEXT("Found (%d,%d) in tile %s for stream bake"),X,Y,*G.Tile->GetName());
-            Good=Bake(*Template,SourceBeds,Groups[0],G);
+            Good=FullDetail || ValidateOverview(*Reference,*Template,Groups[0],G,Test);
+            if (!Good) break;
+            // Even the closest eye on this flight is over 35 km above ground.
+            // Physical rock dressing has a 1.5 km draw range. Its near payload was
+            // measured separately; this overview doesn't request it.
+            const TArray<UHierarchicalInstancedStaticMeshComponent*> EmptyBeds;
+            Good=Bake(*Template,FullDetail ? SourceBeds : EmptyBeds,Groups[0],G);
             if (!Good) { Test.AddError(FString::Printf(TEXT("Failed encoding/writing group %d (%lld bytes) to %s"),I,G.DiskBytes,*G.File)); break; }
             if (Good)
             {
                 for (int32 J=0; J<I; ++J)
                     if (G.Tile==Groups[J].Tile) { Test.AddError(FString::Printf(TEXT("Group %d shares parent tile with group %d"),I,J)); Good=false; }
                 G.Landmark=Reproject(Source->SitePosition(27400.,15350.,0.),Groups[0],G);
-                ApplyCell(G,false);
+                PrepareGround(G,*Planet);
                 UE_LOG(LogTemp,Display,TEXT("Wrote volcanic group %d: %lld bytes"),I,G.DiskBytes);
                 Test.AddInfo(FString::Printf(TEXT("Group %d cell (%d,%d), %d tris, %d rocks, %lld CPU vertex/index/transform bytes, %lld disk bytes"),I,X,Y,G.Triangles,G.InstanceCount,G.BufferBytes,G.DiskBytes));
             }
         }
+        if (!FullDetail) Overview->ClearAllMeshSections();
         for (bool Near : {true,false}) if (auto* M=Source->MeshForDetail(Near)) M->ClearAllMeshSections();
         for (auto* Bed : SourceBeds) Bed->ClearInstances();
         Source->Destroy();
@@ -527,7 +575,7 @@ private:
             Bed->SetCollisionResponseToAllChannels(ECR_Block);
             Bed->SetVisibility(true);
         }
-        ApplyCell(G,true);
+        UseNativeGround(G,false);
         G.Payload.Reset();
         G.bResident=true;
         ++G.Loads;
@@ -547,10 +595,10 @@ private:
     {
         auto& G=Groups[I];
         const double Start=FPlatformTime::Seconds();
-        ApplyCell(G,false);
+        UseNativeGround(G,true);
         const FVector Up=G.Center.GetSafeNormal();
         FHitResult NativeHit;
-        const bool NativeRestored=G.Tile->LineTraceComponent(NativeHit,G.Center+Up*2000.,G.Center-Up*2000.,FCollisionQueryParams::DefaultQueryParam);
+        const bool NativeRestored=G.Ground->LineTraceComponent(NativeHit,G.Center+Up*2000.,G.Center-Up*2000.,FCollisionQueryParams::DefaultQueryParam);
         Test.TestTrue(TEXT("Restored parent tile is collidable on stream departure"),NativeRestored);
         for (auto* Part:G.Surfaces)
         {
@@ -626,6 +674,8 @@ bool FVolcanicStreamingTest::RunTest(const FString&)
     if (!World || World->GetOutermost()->GetName()!=TEXT("/Engine/Maps/Entry") ||
         !World->GetAuthGameMode() || World->GetAuthGameMode()->GetClass()!=AGameModeBase::StaticClass())
         { AddError(TEXT("Run on /Engine/Maps/Entry?game=/Script/Engine.GameModeBase in a rendered -game viewport"));return false; }
+    if (!Viewport->Viewport || Viewport->Viewport->GetSizeXY()!=FIntPoint(1280,720))
+        { AddError(TEXT("Streaming geometric screen-error bound requires the tested 1280 by 720 viewport")); return false; }
     auto* PC=World->GetFirstPlayerController();
     auto* Planet=World->SpawnActor<ASurveyPlanet>();
     auto* Star=World->SpawnActor<ASurveyStar>(ASurveyStar::InitialPosition(),FRotator::ZeroRotator);

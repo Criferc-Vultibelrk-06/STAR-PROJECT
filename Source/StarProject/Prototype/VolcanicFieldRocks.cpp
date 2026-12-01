@@ -60,7 +60,7 @@ void AVolcanicFieldScene::PopulateFieldRocks()
     const FVector2D Mesa(27400.,15350.);
     const FVector2D East(1.,0.);
     const double LandingEast = Mesa.X + ProfileCrossing(Mesa,East,.999) - 28.;
-    const double FootEast = Mesa.X + ProfileCrossing(Mesa,East,.24);
+    const double FootEast = Mesa.X + ProfileCrossing(Mesa,East,.36);
 
     auto Place = [&](int32 Kind, FVector2D M, double Scale)
     {
@@ -101,7 +101,7 @@ void AVolcanicFieldScene::PopulateFieldRocks()
         {
             const double A = 2.*PI*I/Spokes;
             const FVector2D D(FMath::Cos(A),FMath::Sin(A)), Tangent(-D.Y,D.X);
-            const double Foot = ProfileCrossing(Center,D,.24);
+            const double Foot = ProfileCrossing(Center,D,.36);
             const double Crown = ProfileCrossing(Center,D,.995);
             if (Crown<15. || Foot > 4200.) continue;
             for (int32 Sample=0; Sample<20; ++Sample)

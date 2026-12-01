@@ -124,9 +124,9 @@ public:
             }
             else
             {
-                FVector2D Foot = Crown + FVector2D(Field.ProfileCrossing(Crown,{1.,0.},.24),0.);
-                FVector2D Eye = Foot + FVector2D(9.,0.);
-                FVector Aim = Site(Foot + FVector2D(-7.,18.),5.);
+                FVector2D Foot = Field.WalkEndEN();
+                FVector2D Eye = Foot + FVector2D(6.,0.);
+                FVector Aim = Site(Foot + FVector2D(-10.,18.),5.);
                 if (View >= 4)
                 {
                     if (View == 4 && !FindNativeStation(Field,ApronView))

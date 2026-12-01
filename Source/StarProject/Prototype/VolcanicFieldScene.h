@@ -40,6 +40,8 @@ public:
     static FVector2D WalkStartEN();
     static FVector2D WalkEndEN();
     UProceduralMeshComponent* MeshForDetail(bool bNear) const;
+    // Standalone 36 km benchmark mesh. The playable actor keeps its existing near/far LODs.
+    bool BuildStreamingOverview(UProceduralMeshComponent& Target) const;
     UProceduralMeshComponent* SurfaceMesh() const { return MeshForDetail(bNearDetail); }
 
 private:
