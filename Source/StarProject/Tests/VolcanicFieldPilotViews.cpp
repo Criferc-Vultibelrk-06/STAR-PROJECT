@@ -95,7 +95,7 @@ public:
         LastFrame = GFrameCounter;
         if (Phase == EPhase::Prepare)
         {
-            if (++View >= 6) return true;
+            if (++View >= 7) return true;
             if (View == 0 || View == 1)
             {
                 const FVector2D Out = View == 0 ? South : Northwest;
@@ -127,7 +127,17 @@ public:
                 FVector2D Foot = Field.WalkEndEN();
                 FVector2D Eye = Foot + FVector2D(6.,0.);
                 FVector Aim = Site(Foot + FVector2D(-10.,18.),5.);
-                if (View >= 4)
+                if (View == 6)
+                {
+                    // Stand inside the southern cap and look obliquely across the rim.
+                    // Keep the separate landed-ship station at its original position.
+                    const double Rim = Field.ProfileCrossing(Crown,South,.999);
+                    Eye = Crown + South * (Rim - .75);
+                    Foot = Crown + South * Field.ProfileCrossing(Crown,South,.36);
+                    const FVector2D Ahead = Eye + FVector2D(100.,-45.);
+                    Aim = Site(Ahead,Field.ReliefMeters(Eye.X,Eye.Y) - Field.ReliefMeters(Ahead.X,Ahead.Y) - 45.);
+                }
+                if (View == 4 || View == 5)
                 {
                     if (View == 4 && !FindNativeStation(Field,ApronView))
                         return Fail(TEXT("No native plain station at 300-800 m from a volcanic talus toe"));
@@ -148,7 +158,7 @@ public:
                 if (!Field.GetWorld()->LineTraceSingleByChannel(Hit,Reference+Above,Reference-Above,ECC_GameTraceChannel1,
                     FloorQuery) || Hit.GetComponent() != Field.SurfaceMesh())
                     return Fail(TEXT("Fixed walking pose missed the active field mesh"));
-                if (View >= 4)
+                if (View == 4 || View == 5)
                 {
                     double Coverage, Slope;
                     if (!VolcanicFieldMaterialHit::Read(*Field.SurfaceMesh(),Hit,Coverage,Slope))
@@ -263,7 +273,7 @@ private:
     const TCHAR* Name() const
     {
         constexpr const TCHAR* PilotViewNames[] = {TEXT("V2-Approach-HUD"),TEXT("V6-Shade"),TEXT("V4-MesaTop-HUD"),
-            TEXT("V3-CliffFoot"),TEXT("V5-Boundary"),TEXT("V5-ApronFade")};
+            TEXT("V3-CliffFoot"),TEXT("V5-Boundary"),TEXT("V5-ApronFade"),TEXT("V4-Rim-HUD")};
         return PilotViewNames[View];
     }
     void Key(FKey K, bool Down)
@@ -287,7 +297,7 @@ private:
     void StartExposure()
     {
         // The production V instrument adds datum altitude to the standard AGL HUD.
-        Key(EKeys::V, View == 0 || View == 2);
+        Key(EKeys::V, View == 0 || View == 2 || View == 6);
         Phase = EPhase::Expose;
         Frames = 0;
     }
