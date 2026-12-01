@@ -3,6 +3,7 @@
 #include "SurveyTerrain.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -48,6 +49,10 @@ ASurveyPlanet::ASurveyPlanet()
     Atmosphere=CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SurveyAtmosphere"));
     Atmosphere->SetupAttachment(RootComponent);
     Atmosphere->TransformMode=ESkyAtmosphereTransformMode::PlanetCenterAtComponentTransform;
+    Clouds = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("MeridianCloudDeck"));
+    Clouds->SetupAttachment(RootComponent);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> CloudMaterial(TEXT("/Game/Survey/Atmosphere/M_BasinCloud"));
+    if (CloudMaterial.Succeeded()) Clouds->SetMaterial(CloudMaterial.Object);
     PrimaryActorTick.bCanEverTick=true;
     PrimaryActorTick.TickInterval=.1f;
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> M(TEXT("/Game/Survey/M_Regolith"));
@@ -68,6 +73,14 @@ void ASurveyPlanet::ConfigureAtmosphere()
     // latitude whose sin² is the area mean, and put its floor below the basins.
     constexpr double BasinAllowanceKm = 2.;
     const auto Optics = SurveyAtmosphere::SampleOptics(Planet, -1000. * BasinAllowanceKm, DustOpticalDepth);
+    // Cloud altitude is relative to the atmosphere floor, 2 km below datum.
+    Clouds->SetLayerBottomAltitude(BasinAllowanceKm + 3.);
+    Clouds->SetLayerHeight(4.f);
+    Clouds->SetTracingStartMaxDistance(6500.f);
+    Clouds->SetTracingMaxDistance(340.f);
+    Clouds->SetbUsePerSampleAtmosphericLightTransmittance(true);
+    Clouds->SetViewSampleCountScale(1.f);
+    Clouds->SetShadowViewSampleCountScale(.5f);
     Atmosphere->SetBottomRadius(Planet.RadiusKm - BasinAllowanceKm);
     Atmosphere->SetAtmosphereHeight(8. * Optics.GasHeightKm + BasinAllowanceKm);
     Atmosphere->SetRayleighExponentialDistribution(Optics.GasHeightKm);
@@ -206,6 +219,9 @@ ASurveyStar::ASurveyStar()
     Sunlight->SetLightColor(FLinearColor(1.f,.90f,.78f));
     Sunlight->SetAtmosphereSunLight(true);
     Sunlight->SetAtmosphereSunDiskColorScale(FLinearColor::Black); // The photosphere already supplies the visible disk.
+    Sunlight->bCastCloudShadows = true;
+    Sunlight->CloudShadowExtent = 60.f;
+    Sunlight->CloudShadowOnSurfaceStrength = .72f;
     Sunlight->bPerPixelAtmosphereTransmittance=true;
     Sunlight->DynamicShadowDistanceMovableLight=85000.f;
     Sunlight->DynamicShadowCascades=4;

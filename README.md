@@ -89,3 +89,9 @@ UE 5.8.4 单机深空探索原型。当前系统包含一颗有可见光球的�
 ## 注意 Reminder
 该项目由CODEX（CHATGPT 6.2Astra）主导，请注意分辨
 This project is currently dominated by CODEX (CHATGPT 6.2 Astra). Please pay attention
+
+## 撞击盆地云层
+
+Meridian 的行星体积云以平均地表为基准，云底 3 km，云顶 7 km。天空组件的底球比平均地表低 2 km，因此组件中的云底为 5 km。云使用连续的三维世界坐标噪声，由恒星向地表投下云影。40 km 是本次飞越的游戏卡门线，穿越时保持同一套天空和云渲染。盆地坐标约南纬 10°、东经 25°。驾驶时按住 V 可读基准海拔。
+
+在 Windows Development 包上运行 `./Tools/TestBasinCloud.ps1 -Film`。测试从盆地接地位置用驾驶输入升空，再用可重复的镜头轨迹拍摄从地面至 1,100 km 的过程。性能测试在相同输出分辨率下依次关闭和开启云，逐帧写入游戏 Saved/CloudTraverse/timings.csv；录像采帧单独运行。云影对照固定在云底下方俯视同一处地面，分别记录零地表云影强度与正常强度。
