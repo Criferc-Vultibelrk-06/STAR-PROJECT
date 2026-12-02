@@ -1,8 +1,124 @@
 #include "SurveyRoute.h"
 #include "SurveyMode.h"
 #include "SurveySettlement.h"
+#include "SurveyPort.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
+
+namespace SurveyRouteLegs
+{
+// Source string written by ASurveyPawn::UseSurveyDesk at the Exchange counter.
+const TCHAR* const DispatchSource = TEXT("Exchange dispatch");
+constexpr double CounterReach = 40000.;  // on foot within 400 m of the quarry counter
+constexpr double ShipReach = 25000.;     // walk straight to a ship within 250 m...
+constexpr double ShipLevel = 3000.;      // ...on roughly the same level
+constexpr double PadMatch = 4000.;       // a ship within 40 m of a stand is "at" that hangar
+constexpr double LevelBand = 500.;       // eye heights within 5 m share a floor
+constexpr double LobbyReach = 30000.;    // the lobby level reaches the express platform
+constexpr double StreetReach = 60000.;   // street blocks served by the Civic street lift
+constexpr double LiftReach = 30000.;     // spaceport halls served by an airport lift
+
+double GapAcross(const FVector& A, const FVector& B)
+{
+    return FVector::VectorPlaneProject(A - B, A.GetSafeNormal()).Size();
+}
+double GapRise(const FVector& A, const FVector& B)
+{
+    return FMath::Abs((A - B).Dot(A.GetSafeNormal()));
+}
+int FindStop(const ASurveyPort& Port, const TCHAR* Label)
+{
+    return Port.Stops().IndexOfByPredicate([Label](const FInteriorStop& S){ return S.Label == Label; });
+}
+}
+
+bool ASurveyPawn::RouteLeg(FSurveyRouteLeg& Out) const
+{
+    using namespace SurveyRouteLegs;
+    Out = FSurveyRouteLeg();
+    if (!Quarry || !IsValid(Ship) || !Marks.IsValidIndex(Destination - 20)
+        || Marks[Destination - 20].Source != DispatchSource)
+        return false;
+    auto Set = [&Out](ESurveyRouteLeg Leg, const FVector& Target, FString Label, FString Hint)
+    {
+        Out.Leg = Leg; Out.Target = Target; Out.Label = MoveTemp(Label); Out.Hint = MoveTemp(Hint);
+        return true;
+    };
+    const FVector P = GetActorLocation(), ShipAt = ShipPosition();
+    if (bFlying)
+        return Set(ESurveyRouteLeg::FlyToQuarry,
+            Quarry->HasLandingDeck() ? Quarry->LandingDeck().Centre : Quarry->ServicePoint(),
+            TEXT("Quarry 04 apron"), FString());
+    if (GapAcross(P, Quarry->ServicePoint()) < CounterReach)
+        return Set(ESurveyRouteLeg::WalkToCounter, Quarry->ServicePoint(), TEXT("Quarry 04 sample counter"),
+            TEXT("Walk to the sample counter  /  F to log the core"));
+
+    int Pad = INDEX_NONE;
+    if (Port)
+        for (int I = 0; I < ASurveyPort::HangarCount; ++I)
+            if (FVector::Dist(ShipAt, Port->PadPosition(I) + Port->PadPosition(I).GetSafeNormal() * SurveyHull::ShipHeight) < PadMatch)
+                Pad = I;
+    const FString ShipLabel = Pad != INDEX_NONE ? FString::Printf(TEXT("Your ship  /  Hangar %02d"), Pad + 1) : FString(TEXT("Your ship"));
+    if (bRiding || TravelTarget != INDEX_NONE)
+        return Set(ESurveyRouteLeg::InTransit, ShipAt, ShipLabel, FString());
+    const FString Board = TEXT("Walk to your ship  /  E to board");
+    if (!Port || (GapAcross(P, ShipAt) < ShipReach && GapRise(P, ShipAt) < ShipLevel))
+        return Set(ESurveyRouteLeg::WalkToShip, ShipAt, ShipLabel, Board);
+
+    // The express divides the port: which platform is nearer to the pilot and to the ship?
+    const FVector CityGate = Port->StationExit(true), AirGate = Port->StationExit(false);
+    const bool PilotCity = FVector::DistSquared(P, CityGate) < FVector::DistSquared(P, AirGate);
+    const bool ShipCity = FVector::DistSquared(ShipAt, CityGate) < FVector::DistSquared(ShipAt, AirGate);
+    if (PilotCity && !ShipCity)
+    {
+        const FString Express = TEXT("Meridian Express to the spaceport  /  T on the platform");
+        const int Lobby = FindStop(*Port, TEXT("Civic station / lobby")), Street = Port->CivicStreetStop();
+        const bool LobbyLevel = Lobby != INDEX_NONE && GapRise(P, Port->StopEye(Lobby)) < LevelBand
+            && GapAcross(P, CityGate) < LobbyReach;
+        if (!LobbyLevel && Street != INDEX_NONE && GapAcross(P, Port->StopEye(Street)) < StreetReach
+            && GapRise(P, Port->StopEye(Street)) < GapRise(P, Port->StopEye(Lobby != INDEX_NONE ? Lobby : Street)))
+            return Set(ESurveyRouteLeg::StreetLift, Port->StopEye(Street), TEXT("Lift  /  Civic street entrance"),
+                TEXT("Lift to Civic station / lobby  /  F at the terminal"));
+        return Set(ESurveyRouteLeg::CityExpress, CityGate, TEXT("Meridian Express  /  Civic Commons platform"), Express);
+    }
+    if (!PilotCity && ShipCity)
+        return Set(ESurveyRouteLeg::AirportExpress, AirGate, TEXT("Meridian Express  /  Spaceport platform"),
+            TEXT("Meridian Express to Civic Commons  /  T on the platform"));
+    if (!PilotCity && Pad != INDEX_NONE)
+    {
+        // The airport lifts join the arrivals hall to both hangar wings.
+        const TCHAR* WingName = Pad < 6 ? TEXT("West hangars / 01-06") : TEXT("East hangars / 07-12");
+        const int Wing = FindStop(*Port, WingName);
+        const int Arrivals = FindStop(*Port, TEXT("Airport / arrivals"));
+        if (Wing != INDEX_NONE && Arrivals != INDEX_NONE)
+        {
+            // Already in the ship's wing hall: walk on to the stand.
+            if (GapAcross(P, Port->StopEye(Wing)) < LiftReach && GapRise(P, Port->StopEye(Wing)) < ShipLevel)
+                return Set(ESurveyRouteLeg::WalkToShip, ShipAt, ShipLabel, Board);
+            // Otherwise use the nearest airport lift terminal that is not the ship's own wing.
+            int From = Arrivals;
+            double Best = GapAcross(P, Port->StopEye(Arrivals));
+            for (int I = 0; I < Port->Stops().Num(); ++I)
+                if (I != Wing && Port->Stops()[I].Network == Port->Stops()[Arrivals].Network)
+                    if (const double D = GapAcross(P, Port->StopEye(I)); D < Best) { Best = D; From = I; }
+            return Set(ESurveyRouteLeg::HangarLift, Port->StopEye(From), TEXT("Lift  /  ") + Port->Stops()[From].Label,
+                FString::Printf(TEXT("Lift to %s  /  F at the terminal"), WingName));
+        }
+    }
+    return Set(ESurveyRouteLeg::WalkToShip, ShipAt, ShipLabel, Board);
+}
+
+FVector ASurveyPawn::GuidanceTarget(FString* Label) const
+{
+    FSurveyRouteLeg Leg;
+    if (RouteLeg(Leg))
+    {
+        if (Label) *Label = Leg.Label + TEXT("   >   ") + TargetLabel(Destination);
+        return Leg.Target;
+    }
+    if (Label) *Label = TargetLabel(Destination);
+    return TargetPosition();
+}
 
 bool ASurveyPawn::SiteApproach(FSurveySiteApproach& Out) const
 {

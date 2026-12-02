@@ -360,6 +360,14 @@ FString ASurveyPawn::TransitHint() const
         if(Port->IsMoving()) return TEXT("MERIDIAN EXPRESS  |  Train in service");
         return Stop==int(Port->CityBound()) ? TEXT("MERIDIAN EXPRESS  |  T to board") : TEXT("MERIDIAN EXPRESS  |  T to call train");
     }
+    // Field route leg (SurveyRoute.cpp), after the station, lift, desk and boarding prompts.
+    if (FSurveyRouteLeg Leg; RouteLeg(Leg) && !Leg.Hint.IsEmpty())
+    {
+        const FVector D=Leg.Target-P;
+        const double Turn=FMath::RadiansToDegrees(FMath::Atan2(D.Dot(GetActorRightVector()),D.Dot(GetActorForwardVector())));
+        return FString::Printf(TEXT("%s   |   %.0f m   |   %s %.0f deg"),*Leg.Hint,D.Size()*.01,
+            Turn<0?TEXT("Left"):TEXT("Right"),FMath::Abs(Turn));
+    }
     if (Exchange && FVector::DistSquared(P, Exchange->ServicePoint()) < FMath::Square(8500.))
         return FString::Printf(TEXT("Geological exchange  |  %.0f m to survey desk"),
             FVector::Dist(P, Exchange->ServicePoint()) * .01);
@@ -389,7 +397,8 @@ void ASurveyHUD::DrawHUD()
     DrawAtmosphereInstruments(*Pilot);
     const float W=Canvas->ClipX,H=Canvas->ClipY;
     const FLinearColor White(.93,.96,1.), Cyan(.38,.91,.97), Shade(.015,.03,.05,.83);
-    const FVector P=Pilot->GetActorLocation(), Up=P.GetSafeNormal(), Target=Pilot->TargetPosition();
+    FString TargetTitle;
+    const FVector P=Pilot->GetActorLocation(), Up=P.GetSafeNormal(), Target=Pilot->GuidanceTarget(&TargetTitle);
     const FVector TargetUp=Target.GetSafeNormal();
     const double Angle=FMath::Atan2(FVector::CrossProduct(Up,TargetUp).Size(),FVector::DotProduct(Up,TargetUp));
     FVector Course=FVector::VectorPlaneProject(TargetUp,Up).GetSafeNormal();
@@ -401,7 +410,7 @@ void ASurveyHUD::DrawHUD()
     const double Relative=FMath::RadiansToDegrees(FMath::Atan2(Course.Dot(Pilot->GetActorRightVector()),Course.Dot(Pilot->GetActorForwardVector())));
     const double Distance=FVector::Dist(P,Target)*.01;
     DrawRect(Shade,20,18,480,100);
-    DrawText(Pilot->TargetLabel(Pilot->Destination),Cyan,32,26);
+    DrawText(TargetTitle,Cyan,32,26);
     DrawText(FString::Printf(TEXT("%s   |   %03.0f deg   |   %s %.0f deg"),
         *(Distance>1000.?FString::Printf(TEXT("%.2f km"),Distance/1000.):FString::Printf(TEXT("%.0f m"),Distance)),
         Bearing,Relative<0?TEXT("Left"):TEXT("Right"),FMath::Abs(Relative)),White,32,55);

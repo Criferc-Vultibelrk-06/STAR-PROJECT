@@ -57,7 +57,12 @@ public:
     // Landing guidance for the authored site that holds the selected waypoint.
     // Reads the current destination; never changes it or the journal.
     bool SiteApproach(FSurveySiteApproach& Out) const;
+    // Current leg of a selected Exchange dispatch; false when no dispatch is selected.
+    bool RouteLeg(FSurveyRouteLeg& Out) const;
+    // HUD target: the route leg while one is active, otherwise the journal destination.
+    FVector GuidanceTarget(FString* Label = nullptr) const;
     friend class FExchangeToQuarryRoute;
+    friend class FDispatchRouteLegs;
     // --- end field route -----------------------------------------------------
 private:
     friend class ASurveyHUD;

@@ -44,6 +44,30 @@ const FVector SkidFeet[4] = {
 constexpr double ContactTolerance = 35.;
 }
 
+// The current step of a field dispatch, derived each frame from the selected
+// journal record and the pilot, ship and transit state. It is only a HUD target:
+// the saved destination stays the journal record.
+enum class ESurveyRouteLeg : uint8
+{
+    None,
+    StreetLift,     // Civic street -> lift to the station lobby
+    CityExpress,    // lobby level -> express platform at Civic Commons
+    AirportExpress, // spaceport side -> express to Civic Commons (ship parked in the city)
+    InTransit,      // riding the express or a lift: existing transit prompts lead
+    HangarLift,     // spaceport -> lift to the wing that holds the ship
+    WalkToShip,
+    FlyToQuarry,
+    WalkToCounter,
+};
+
+struct FSurveyRouteLeg
+{
+    ESurveyRouteLeg Leg = ESurveyRouteLeg::None;
+    FVector Target = FVector::ZeroVector;
+    FString Label;  // HUD title for the leg target
+    FString Hint;   // bottom-line instruction; empty while other prompts lead
+};
+
 // Landing guidance for an authored field site, read alongside PadGuidance.
 struct FSurveySiteApproach
 {
