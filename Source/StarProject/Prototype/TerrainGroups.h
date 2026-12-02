@@ -62,4 +62,8 @@ namespace TerrainGroups
     bool BuildPlanet(const FRecipe& Recipe, FPlanet& Out);
     const FPlanet& DemoPlanet(int32 Index);
     FSample Sample(const FPlanet& Planet, const FVector3d& BodyDirection);
+
+    // The full-scale fixture uses the same tableland cross-section, in metres.
+    double VolcanicHeightMeters(const FRegion& Region, EBody Body, FVector2D OffsetMeters,
+        FMaterialWeights& OutMaterials);
 }

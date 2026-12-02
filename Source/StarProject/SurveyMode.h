@@ -54,6 +54,9 @@ public:
 private:
     friend class ASurveyHUD;
     friend class FDeveloperMenuActions;
+    friend class FVolcanicFieldTraversal;
+    friend class FVolcanicPilotCapture;
+    friend class AVolcanicFieldPilot;
     void Report(const FString& Text);
     FString Profile;
     int64 SaveGeneration=0;
