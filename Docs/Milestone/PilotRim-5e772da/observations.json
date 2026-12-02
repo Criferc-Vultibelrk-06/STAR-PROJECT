@@ -1,0 +1,408 @@
+{
+  "frame": 500,
+  "at_camera": 41,
+  "reports": [
+    {
+      "tag": "v3-arrival",
+      "tick": 461,
+      "camera": [
+        149978928.4381239,
+        2847979.102318748,
+        1534784.3676834682
+      ],
+      "texture_objects": {
+        "T_VolcanicBasaltSide": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicBasaltTop": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicRubble": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicDust": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        }
+      }
+    },
+    {
+      "tag": "v3-stable",
+      "tick": 489,
+      "camera": [
+        149978928.4381239,
+        2847979.102318748,
+        1534784.3676834682
+      ],
+      "texture_objects": {
+        "T_VolcanicBasaltSide": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicBasaltTop": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicRubble": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicDust": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        }
+      },
+      "footprints": [
+        {
+          "pixel": [
+            720,
+            760
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 53.270439453125,
+          "up_dot": 0.3416194664315375,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            37.38550524078676,
+            27.914982673336212
+          ],
+          "estimated_isotropic_mip": 5.224407125146767
+        },
+        {
+          "pixel": [
+            960,
+            540
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 42.3650537109375,
+          "up_dot": 0.34187232388040933,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            20.340380770474514,
+            16.79798258435895
+          ],
+          "estimated_isotropic_mip": 4.346274781483636
+        },
+        {
+          "pixel": [
+            960,
+            760
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 28.19560791015625,
+          "up_dot": 0.3419082943307011,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            8.964078076284428,
+            7.139541855566748
+          ],
+          "estimated_isotropic_mip": 3.16415521464235
+        },
+        {
+          "pixel": [
+            1240,
+            320
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 34.72423583984375,
+          "up_dot": 0.34202250013997987,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            11.783939489951196,
+            11.22244124866913
+          ],
+          "estimated_isotropic_mip": 3.558750022212572
+        },
+        {
+          "pixel": [
+            1240,
+            540
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 24.47481689453125,
+          "up_dot": 0.34316848740453343,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            6.062690648026712,
+            5.700873038698876
+          ],
+          "estimated_isotropic_mip": 2.5999582100449534
+        },
+        {
+          "pixel": [
+            1240,
+            760
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 19.184371337890624,
+          "up_dot": 0.34340784976982996,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            3.882226622259863,
+            3.4427302157157342
+          ],
+          "estimated_isotropic_mip": 1.9568843368222177
+        },
+        {
+          "pixel": [
+            1480,
+            320
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 24.0423828125,
+          "up_dot": 0.34235192276406656,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            5.1230237689094125,
+            5.53492984802661
+          ],
+          "estimated_isotropic_mip": 2.468565031813424
+        },
+        {
+          "pixel": [
+            1480,
+            540
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 18.764569091796876,
+          "up_dot": 0.3420877822303571,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            3.2758832088725147,
+            3.4426231251750665
+          ],
+          "estimated_isotropic_mip": 1.7835082531700985
+        },
+        {
+          "pixel": [
+            1480,
+            760
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 15.455068359375,
+          "up_dot": 0.3749250868558879,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            2.418491188474517,
+            2.417103677954507
+          ],
+          "estimated_isotropic_mip": 1.2741072814814083
+        },
+        {
+          "pixel": [
+            1680,
+            320
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 19.745748291015627,
+          "up_dot": 0.3420763174721758,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            3.145839837598267,
+            3.76712822479805
+          ],
+          "estimated_isotropic_mip": 1.9134651403020073
+        },
+        {
+          "pixel": [
+            1680,
+            540
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 16.096962890625,
+          "up_dot": 0.36782465563116745,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            2.2612737686888074,
+            2.6508241087505864
+          ],
+          "estimated_isotropic_mip": 1.4064409456288174
+        },
+        {
+          "pixel": [
+            1680,
+            760
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 13.429208984375,
+          "up_dot": 0.43847247123570166,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            1.7441920504340602,
+            1.9980947918416783
+          ],
+          "estimated_isotropic_mip": 0.9986250278129805
+        },
+        {
+          "pixel": [
+            1860,
+            320
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 17.37868896484375,
+          "up_dot": 0.3421880198426912,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            2.2063820934583123,
+            2.9062621305224225
+          ],
+          "estimated_isotropic_mip": 1.5391648328226186
+        },
+        {
+          "pixel": [
+            1860,
+            540
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 14.4344482421875,
+          "up_dot": 0.3880064406974745,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            1.875920430523781,
+            2.118890920892549
+          ],
+          "estimated_isotropic_mip": 1.083309320632257
+        },
+        {
+          "pixel": [
+            1860,
+            760
+          ],
+          "component": "VolcanicFieldNear",
+          "distance_m": 12.15752685546875,
+          "up_dot": 0.505023696134059,
+          "dominant_projection": "sideX",
+          "estimated_texels_per_pixel": [
+            1.3718050216208668,
+            1.756763174673483
+          ],
+          "estimated_isotropic_mip": 0.8129197179525767
+        }
+      ]
+    },
+    {
+      "tag": "v3-image",
+      "tick": 500,
+      "camera": [
+        149978928.4381239,
+        2847979.102318748,
+        1534784.3676834682
+      ],
+      "texture_objects": {
+        "T_VolcanicBasaltSide": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicBasaltTop": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicRubble": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        },
+        "T_VolcanicDust": {
+          "filter": "<TextureFilter.TF_DEFAULT: 3>",
+          "compression_settings": "<TextureCompressionSettings.TC_MASKS: 2>",
+          "srgb": "False",
+          "lod_group": "<TextureGroup.TEXTUREGROUP_WORLD: 0>",
+          "never_stream": "False",
+          "lod_bias": "0",
+          "max_texture_size": "0",
+          "mip_gen_settings": "<TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP: 0>",
+          "virtual_texture_streaming": "False"
+        }
+      }
+    }
+  ],
+  "target": [
+    149978928.438,
+    2847979.102,
+    1534784.368
+  ],
+  "latest_camera": [
+    150007938.30560595,
+    2815445.3078826587,
+    1534761.3214228244
+  ]
+}

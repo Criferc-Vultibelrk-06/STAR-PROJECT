@@ -1,0 +1,10 @@
+{
+  "crop_x_range": [
+    200,
+    680
+  ],
+  "accepted_columns": 480,
+  "rms_deviation_px": 0.1340000453111887,
+  "p95_deviation_px": 0.25452074032365873,
+  "maximum_deviation_px": 0.9220329292181759
+}

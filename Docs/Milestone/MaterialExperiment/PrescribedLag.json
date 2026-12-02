@@ -1,0 +1,182 @@
+[
+  {
+    "version": "Published art",
+    "surface": "lit basalt west",
+    "lag_px": [
+      16,
+      0
+    ],
+    "cov_luma255_squared": 2.748454006411789,
+    "coherent_amplitude": 1.65784619504096,
+    "normalized_corr": 0.5564857466815453,
+    "total_RMS": 2.381306335473313
+  },
+  {
+    "version": "Published art",
+    "surface": "lit basalt east",
+    "lag_px": [
+      18,
+      0
+    ],
+    "cov_luma255_squared": 2.5837649045312245,
+    "coherent_amplitude": 1.6074093767709658,
+    "normalized_corr": 0.7785763606815349,
+    "total_RMS": 1.783511328989928
+  },
+  {
+    "version": "Published art",
+    "surface": "lit talus west",
+    "lag_px": [
+      13,
+      -2
+    ],
+    "cov_luma255_squared": 1.97077098766772,
+    "coherent_amplitude": 1.4038415108792446,
+    "normalized_corr": 0.48846103281807507,
+    "total_RMS": 2.143878654226852
+  },
+  {
+    "version": "Published art",
+    "surface": "lit talus east",
+    "lag_px": [
+      13,
+      1
+    ],
+    "cov_luma255_squared": 2.9710349983345337,
+    "coherent_amplitude": 1.7236690512782706,
+    "normalized_corr": 0.7522573527664937,
+    "total_RMS": 2.3236429236150102
+  },
+  {
+    "version": "Published art",
+    "surface": "shaded talus east",
+    "lag_px": [
+      19,
+      3
+    ],
+    "cov_luma255_squared": 24.01521172734455,
+    "coherent_amplitude": 4.900531780056584,
+    "normalized_corr": 0.8583237450955773,
+    "total_RMS": 5.107810799022655
+  },
+  {
+    "version": "Full fade",
+    "surface": "lit basalt west",
+    "lag_px": [
+      16,
+      0
+    ],
+    "cov_luma255_squared": 0.004960277350728811,
+    "coherent_amplitude": 0.07042923647696893,
+    "normalized_corr": 0.018582972484624684,
+    "total_RMS": 0.5465902354103795
+  },
+  {
+    "version": "Full fade",
+    "surface": "lit basalt east",
+    "lag_px": [
+      18,
+      0
+    ],
+    "cov_luma255_squared": -0.013854495897196806,
+    "coherent_amplitude": 0.0,
+    "normalized_corr": -0.034026262031891706,
+    "total_RMS": 0.6182144821450428
+  },
+  {
+    "version": "Full fade",
+    "surface": "lit talus west",
+    "lag_px": [
+      13,
+      -2
+    ],
+    "cov_luma255_squared": -0.012414801248272461,
+    "coherent_amplitude": 0.0,
+    "normalized_corr": -0.007027808806710003,
+    "total_RMS": 1.4778142990239787
+  },
+  {
+    "version": "Full fade",
+    "surface": "lit talus east",
+    "lag_px": [
+      13,
+      1
+    ],
+    "cov_luma255_squared": 0.0013148367355840906,
+    "coherent_amplitude": 0.036260677538955205,
+    "normalized_corr": 0.002474611640923023,
+    "total_RMS": 1.434578299603282
+  },
+  {
+    "version": "Full fade",
+    "surface": "shaded talus east",
+    "lag_px": [
+      19,
+      3
+    ],
+    "cov_luma255_squared": -0.005880467969385824,
+    "coherent_amplitude": 0.0,
+    "normalized_corr": -0.013334214473044198,
+    "total_RMS": 0.7955576606078246
+  },
+  {
+    "version": "Phase variation",
+    "surface": "lit basalt west",
+    "lag_px": [
+      16,
+      0
+    ],
+    "cov_luma255_squared": 0.2586083501031443,
+    "coherent_amplitude": 0.5085354954210614,
+    "normalized_corr": 0.1741595935641401,
+    "total_RMS": 1.3203420252852844
+  },
+  {
+    "version": "Phase variation",
+    "surface": "lit basalt east",
+    "lag_px": [
+      18,
+      0
+    ],
+    "cov_luma255_squared": 0.0723123712637492,
+    "coherent_amplitude": 0.2689095968234477,
+    "normalized_corr": 0.06366012161162819,
+    "total_RMS": 1.0410790833826362
+  },
+  {
+    "version": "Phase variation",
+    "surface": "lit talus west",
+    "lag_px": [
+      13,
+      -2
+    ],
+    "cov_luma255_squared": 0.17433598811932313,
+    "coherent_amplitude": 0.4175356129952547,
+    "normalized_corr": 0.07396120693586512,
+    "total_RMS": 1.6845746913636719
+  },
+  {
+    "version": "Phase variation",
+    "surface": "lit talus east",
+    "lag_px": [
+      13,
+      1
+    ],
+    "cov_luma255_squared": 0.28986382224445917,
+    "coherent_amplitude": 0.5383900279950021,
+    "normalized_corr": 0.1764692591302971,
+    "total_RMS": 1.7212819235934382
+  },
+  {
+    "version": "Phase variation",
+    "surface": "shaded talus east",
+    "lag_px": [
+      19,
+      3
+    ],
+    "cov_luma255_squared": 0.8788875268018705,
+    "coherent_amplitude": 0.9374900142411494,
+    "normalized_corr": 0.09945101858496429,
+    "total_RMS": 2.8974476559637488
+  }
+]

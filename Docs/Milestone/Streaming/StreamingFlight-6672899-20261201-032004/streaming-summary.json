@@ -1,0 +1,285 @@
+{
+  "data": "Profile\\Saved\\VolcanicStreaming\\D41995274AE5D08BD21087886799879D",
+  "failures": [],
+  "cases": {
+    "0": {
+      "frames": 2208,
+      "flight_ms": {
+        "median": 22.45,
+        "p95": 100.083,
+        "p99": 114.149,
+        "max": 191.064
+      },
+      "frames_over_ms": {
+        "50": 203,
+        "100": 111,
+        "250": 0
+      },
+      "common_window_frames": 160,
+      "common_window_staging_frames": 0,
+      "common_window_ms": {
+        "median": 23.86,
+        "p95": 26.845,
+        "p99": 28.802,
+        "max": 28.939
+      },
+      "common_window_draw_calls": {
+        "median": 210.0,
+        "p95": 210.0,
+        "p99": 210.0,
+        "max": 210.0
+      },
+      "common_frames": 64,
+      "common_ms": {
+        "median": 23.689,
+        "p95": 26.889,
+        "p99": 28.939,
+        "max": 28.939
+      },
+      "common_draw_calls": {
+        "median": 210.0,
+        "p95": 210.0,
+        "p99": 210.0,
+        "max": 210.0
+      },
+      "peak_geometry_mib": 0.0,
+      "peak_submitted_triangles": 0,
+      "peak_resident_rocks": 0,
+      "peak_process_mib": 3108.1,
+      "event_counts": {},
+      "event_ms": {},
+      "install_frame_ms": {},
+      "worst_frame": {
+        "pass": 0,
+        "frame": 147,
+        "resident": 0,
+        "pending": 0,
+        "events": {}
+      }
+    },
+    "1": {
+      "frames": 2208,
+      "flight_ms": {
+        "median": 20.991,
+        "p95": 93.065,
+        "p99": 114.667,
+        "max": 180.917
+      },
+      "frames_over_ms": {
+        "50": 190,
+        "100": 89,
+        "250": 0
+      },
+      "common_window_frames": 160,
+      "common_window_staging_frames": 0,
+      "common_window_ms": {
+        "median": 23.369,
+        "p95": 26.285,
+        "p99": 28.093,
+        "max": 30.37
+      },
+      "common_window_draw_calls": {
+        "median": 238.0,
+        "p95": 238.0,
+        "p99": 238.0,
+        "max": 238.0
+      },
+      "common_frames": 64,
+      "common_ms": {
+        "median": 23.255,
+        "p95": 25.409,
+        "p99": 30.37,
+        "max": 30.37
+      },
+      "common_draw_calls": {
+        "median": 238.0,
+        "p95": 238.0,
+        "p99": 238.0,
+        "max": 238.0
+      },
+      "peak_geometry_mib": 17.53,
+      "peak_submitted_triangles": 202226,
+      "peak_resident_rocks": 0,
+      "peak_process_mib": 3127.4,
+      "event_counts": {
+        "request": 4,
+        "read_decode": 4,
+        "submit_mesh": 40,
+        "install": 4,
+        "request_to_ready": 4,
+        "detach": 4,
+        "release_batch": 40,
+        "unload": 4
+      },
+      "event_ms": {
+        "detach": {
+          "median": 0.346,
+          "p95": 0.607,
+          "p99": 0.607,
+          "max": 0.607
+        },
+        "install": {
+          "median": 0.454,
+          "p95": 0.557,
+          "p99": 0.557,
+          "max": 0.557
+        },
+        "read_decode": {
+          "median": 24.826,
+          "p95": 25.92,
+          "p99": 25.92,
+          "max": 25.92
+        },
+        "release_batch": {
+          "median": 0.01,
+          "p95": 0.085,
+          "p99": 0.156,
+          "max": 0.156
+        },
+        "request_to_ready": {
+          "median": 224.368,
+          "p95": 257.574,
+          "p99": 257.574,
+          "max": 257.574
+        },
+        "submit_mesh": {
+          "median": 1.013,
+          "p95": 1.657,
+          "p99": 2.151,
+          "max": 2.151
+        },
+        "unload": {
+          "median": 0.265,
+          "p95": 0.355,
+          "p99": 0.355,
+          "max": 0.355
+        }
+      },
+      "install_frame_ms": {
+        "median": 7.211,
+        "p95": 11.445,
+        "p99": 11.445,
+        "max": 11.445
+      },
+      "worst_frame": {
+        "pass": 1,
+        "frame": 1035,
+        "resident": 0,
+        "pending": 0,
+        "events": {}
+      }
+    },
+    "3": {
+      "frames": 2208,
+      "flight_ms": {
+        "median": 22.663,
+        "p95": 99.555,
+        "p99": 121.459,
+        "max": 197.907
+      },
+      "frames_over_ms": {
+        "50": 205,
+        "100": 107,
+        "250": 0
+      },
+      "common_window_frames": 160,
+      "common_window_staging_frames": 0,
+      "common_window_ms": {
+        "median": 25.158,
+        "p95": 26.887,
+        "p99": 28.153,
+        "max": 28.875
+      },
+      "common_window_draw_calls": {
+        "median": 294.0,
+        "p95": 294.0,
+        "p99": 294.0,
+        "max": 294.0
+      },
+      "common_frames": 64,
+      "common_ms": {
+        "median": 25.179,
+        "p95": 27.718,
+        "p99": 28.875,
+        "max": 28.875
+      },
+      "common_draw_calls": {
+        "median": 294.0,
+        "p95": 294.0,
+        "p99": 294.0,
+        "max": 294.0
+      },
+      "peak_geometry_mib": 52.59,
+      "peak_submitted_triangles": 606678,
+      "peak_resident_rocks": 0,
+      "peak_process_mib": 3140.2,
+      "event_counts": {
+        "request": 12,
+        "read_decode": 12,
+        "submit_mesh": 120,
+        "install": 12,
+        "request_to_ready": 12,
+        "detach": 12,
+        "release_batch": 120,
+        "unload": 12
+      },
+      "event_ms": {
+        "detach": {
+          "median": 0.328,
+          "p95": 0.468,
+          "p99": 0.468,
+          "max": 0.468
+        },
+        "install": {
+          "median": 0.446,
+          "p95": 0.667,
+          "p99": 0.667,
+          "max": 0.667
+        },
+        "read_decode": {
+          "median": 22.632,
+          "p95": 36.091,
+          "p99": 36.091,
+          "max": 36.091
+        },
+        "release_batch": {
+          "median": 0.017,
+          "p95": 0.097,
+          "p99": 0.115,
+          "max": 0.116
+        },
+        "request_to_ready": {
+          "median": 228.501,
+          "p95": 265.885,
+          "p99": 265.885,
+          "max": 265.885
+        },
+        "submit_mesh": {
+          "median": 1.013,
+          "p95": 1.77,
+          "p99": 1.914,
+          "max": 1.969
+        },
+        "unload": {
+          "median": 8.71,
+          "p95": 108.772,
+          "p99": 108.772,
+          "max": 108.772
+        }
+      },
+      "install_frame_ms": {
+        "median": 7.111,
+        "p95": 8.026,
+        "p99": 8.026,
+        "max": 8.026
+      },
+      "worst_frame": {
+        "pass": 3,
+        "frame": 483,
+        "resident": 0,
+        "pending": 0,
+        "events": {}
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+StarProject.Prototype.TerrainGroups.AdaptiveSeams Success errors 0 warnings 0
+    Cinder face 0 LOD 0 -> face 0 LOD 2: maximum Chaos-to-facet distance 0.00012 cm
+    Cinder face 0 LOD 1 -> face 2 LOD 2: maximum Chaos-to-facet distance 0.00005 cm
+    Cinder site 0 +Y face half-relief contour, 360 of 360 matched bearings: coarse RMS 38.0476 cm, max 112.3863 cm at 215 degrees from Across toward Along; refined RMS 10.5389 cm, max 31.5230 cm
+StarProject.Prototype.TerrainGroups.FieldContinuity Success errors 0 warnings 0
+    47081 radial samples; far 3253942 and near 3288482 triangles; maximum LOD jump 0.00155 cm; authored-height RMS 2.191 cm, max 29.187 cm
+    Authored-height p95 4.005 cm, p99 8.204 cm; maximum face-normal distance to authored sample 23.349 cm; maximum walking transect radial error 4.328 cm
+StarProject.Prototype.TerrainGroups.FieldMaterials Success errors 0 warnings 1
+    LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+    far: native 13261, fading 416774, dusty 30241, cliff 305306, talus 280438 vertices; 840384 singly drawn mixed triangles
+    far east 27400 m: 99%-1% volcanic coverage across 599.91 m, maximum triangle alpha error 0.0047
+    far east 27750 m: 99%-1% volcanic coverage across 359.93 m, maximum triangle alpha error 0.0117
+    near: native 30531, fading 416774, dusty 30241, cliff 305306, talus 280438 vertices; 840384 singly drawn mixed triangles
+    near east 27400 m: 99%-1% volcanic coverage across 599.91 m, maximum triangle alpha error 0.0047
+    near east 27750 m: 99%-1% volcanic coverage across 359.93 m, maximum triangle alpha error 0.0117
+    V5 pixel (960,760): range 684.5 m, slope 32.92 deg, volcanic coverage 1.0000
+    V5 pixel (960,812): range 642.3 m, slope 30.32 deg, volcanic coverage 1.0000
+    V5 pixel (960,824): range 631.3 m, slope 25.11 deg, volcanic coverage 1.0000
+    V5 pixel (960,832): range 622.2 m, slope 20.38 deg, volcanic coverage 1.0000
+    V5 pixel (960,840): range 609.5 m, slope 13.16 deg, volcanic coverage 1.0000
+    V5 pixel (960,850): range 400.0 m, slope 2.37 deg, volcanic coverage 0.7518
+    V5 pixel (960,870): range 181.2 m, slope 0.81 deg, volcanic coverage 0.2889
+    V5 pixel (960,920): range 49.5 m, slope 0.15 deg, volcanic coverage 0.0712
+    V5 pixel (960,1030): range 17.1 m, slope 0.08 deg, volcanic coverage 0.0383
+StarProject.Prototype.TerrainGroups.FullScaleTraversal Success errors 0 warnings 1
+    LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+    Far detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0163 cm
+    Near detail: 6 crown, flank and outer-blend probes; maximum facet/collision error 0.0163 cm
+    Mesa crown: skid (-575, -119) cm, signed radial gap to visible facet +0.823 cm, facet/collision error 0.0058 cm
+    Mesa crown: skid (285, -119) cm, signed radial gap to visible facet -0.423 cm, facet/collision error 0.0009 cm
+    Mesa crown: skid (-576, 119) cm, signed radial gap to visible facet +0.846 cm, facet/collision error 0.0024 cm
+    Mesa crown: skid (284, 119) cm, signed radial gap to visible facet -0.399 cm, facet/collision error 0.0024 cm
+    Mesa crown: descended from 70.30 m clearance, 4 feet, maximum foot/facet gap 0.846 cm, facet/collision error 0.006 cm
+    Outer apron: skid (-575, -119) cm, signed radial gap to visible facet +1.812 cm, facet/collision error 0.0041 cm
+    Outer apron: skid (285, -119) cm, signed radial gap to visible facet -0.918 cm, facet/collision error 0.0007 cm
+    Outer apron: skid (-575, 119) cm, signed radial gap to visible facet +1.848 cm, facet/collision error 0.0048 cm
+    Outer apron: skid (285, 119) cm, signed radial gap to visible facet -0.888 cm, facet/collision error 0.0022 cm
+    Outer apron: descended from 70.35 m clearance, 4 feet, maximum foot/facet gap 1.848 cm, facet/collision error 0.005 cm
+    Walked 1528.38 m across apron, relief 0.000 -> 153.248 m (35.3% of crown), east 30006.42 -> 28478.04 m, max eye error 0.0006 cm, 70 visible probes, max facet/collision error 0.0231 cm
+StarProject.Prototype.TerrainGroups.LandingContact Success errors 0 warnings 1
+    LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+    Planet 0 / Face1 / Volcanic tablelands: dominant weight 0.513, trace error 0.0000 cm, settled clearance 12.000 cm, speed 0.004 cm/s
+    Planet 0 / Face5 / Impact structures: dominant weight 0.509, trace error 0.0000 cm, settled clearance 12.000 cm, speed 0.005 cm/s
+    Character walk Face1 -> Face5: 30.8 cm, 14 input ticks, start support 1, continuous support 1, arrived 1
+    Planet 1 / Face1 / Impact structures: dominant weight 0.502, trace error 0.0000 cm, settled clearance 12.000 cm, speed 0.005 cm/s
+    Planet 1 / Face3 / Volcanic tablelands: dominant weight 0.516, trace error 0.0001 cm, settled clearance 12.000 cm, speed 0.011 cm/s
+    Character walk Face1 -> Face3: 30.4 cm, 13 input ticks, start support 1, continuous support 1, arrived 1
+StarProject.Prototype.TerrainGroups.RockContact Success errors 0 warnings 1
+    LogHttp: HTTP request timed out after 3.00 seconds URL=https://www.google.com/generate_204
+    BasaltBlock: 1084 rocks, 48 distributed instances x 1072 physical lower vertices, signed sole/facet range -1.286 to -0.982 cm
+    Talus: 3344 rocks, 48 distributed instances x 664 physical lower vertices, signed sole/facet range -1.230 to -1.000 cm
+StarProject.Prototype.TerrainGroups.Sampling Success errors 0 warnings 0
+    Sphere 0 scarps: narrowest bench 16.8 m, narrowest cliff run 10.5 m, widest cliff band 381 m; exhibit vertex spacing up to 307 m at feature scale
+    Sphere 0 site 0 Mesa: centre (0.281885831, 0.959443921, 0.002782138), across (-0.831533668, 0.242857009, 0.499572049), size 3833 m, relief 434 m
+    Sphere 0 site 2 Mesa: centre (0.290145979, 0.713752663, 0.637473487), across (0.899889227, 0.023149246, -0.435503722), size 4383 m, relief 348 m
+    Sphere 0 site 3 Plateau: centre (0.165517447, 0.786545190, -0.594937508), across (-0.739434782, -0.300194356, -0.602594019), size 9383 m, relief 413 m
+    Sphere 0 site 5 Plateau: centre (0.826216643, 0.514777937, 0.228844346), across (0.337289608, -0.777383386, 0.530952721), size 10216 m, relief 403 m
+    Sphere 0 site 6 Butte: centre (-0.526717195, 0.539261928, -0.657088708), across (-0.691965767, -0.720980387, -0.037022407), size 1891 m, relief 329 m
+    Sphere 0 site 7 Plateau: centre (-0.020636762, 0.254146220, 0.966945615), across (-0.382080911, -0.895744929, 0.227277803), size 8697 m, relief 429 m
+    Sphere 0 site 9 Mesa: centre (-0.978002333, 0.198558135, 0.063922633), across (-0.129968580, -0.340354957, -0.931271535), size 3848 m, relief 281 m
+    Sphere 0 site 10 Plateau: centre (0.747207540, 0.043179813, 0.663186547), across (-0.499821169, 0.694197923, 0.517945985), size 8221 m, relief 310 m
+    Sphere 0 site 11 Butte: centre (-0.070232700, 0.172387925, -0.982522148), across (0.056945546, 0.984041004, 0.168583831), size 2137 m, relief 311 m
+    Sphere 0 site 12 Butte: centre (-0.546653105, -0.141919392, 0.825244975), across (0.030384004, -0.988245670, -0.149824256), size 1725 m, relief 248 m
+    Sphere 0 site 13 Butte: centre (0.961910864, -0.089039852, -0.258455787), across (0.258121085, -0.015453366, 0.965988975), size 2243 m, relief 488 m
+    Sphere 0 site 14 Plateau: centre (-0.867063236, -0.141245763, -0.477756193), across (-0.494067742, 0.367014061, 0.788160990), size 8178 m, relief 320 m
+    Sphere 0 site 16 Mesa: centre (0.444638695, -0.266188400, -0.855242753), across (-0.628505812, -0.773017796, -0.086162243), size 4616 m, relief 321 m
+    Sphere 0 site 22 Plateau: centre (-0.456144563, -0.862288768, -0.219977769), across (0.632821676, -0.488098925, 0.601079168), size 9321 m, relief 258 m
+    Sphere 0 site 23 Plateau: centre (0.177340713, -0.975973872, 0.126590966), across (0.206369347, 0.162648213, 0.964861260), size 8191 m, relief 256 m
+    Sphere 1 scarps: narrowest bench 9.1 m, narrowest cliff run 3.2 m, widest cliff band 205 m; exhibit vertex spacing up to 307 m at feature scale
+    Sphere 1 site 0 Mesa: centre (0.281885831, 0.959443921, 0.002782138), across (-0.831533668, 0.242857009, 0.499572049), size 3833 m, relief 271 m
+    Sphere 1 site 2 Mesa: centre (0.290145979, 0.713752663, 0.637473487), across (0.899889227, 0.023149246, -0.435503722), size 4383 m, relief 217 m
+    Sphere 1 site 3 Plateau: centre (0.165517447, 0.786545190, -0.594937508), across (-0.739434782, -0.300194356, -0.602594019), size 9383 m, relief 258 m
+    Sphere 1 site 4 Plateau: centre (-0.664156848, 0.570918102, 0.482647079), across (0.250117493, 0.778087816, -0.576212278), size 8006 m, relief 291 m
+    Sphere 1 site 5 Plateau: centre (0.826216643, 0.514777937, 0.228844346), across (0.337289608, -0.777383386, 0.530952721), size 10216 m, relief 252 m
+    Sphere 1 site 6 Butte: centre (-0.526717195, 0.539261928, -0.657088708), across (-0.691965767, -0.720980387, -0.037022407), size 1891 m, relief 206 m
+    Sphere 1 site 7 Plateau: centre (-0.020636762, 0.254146220, 0.966945615), across (-0.382080911, -0.895744929, 0.227277803), size 8697 m, relief 268 m
+    Sphere 1 site 9 Mesa: centre (-0.978002333, 0.198558135, 0.063922633), across (-0.129968580, -0.340354957, -0.931271535), size 3848 m, relief 176 m
+    Sphere 1 site 10 Plateau: centre (0.747207540, 0.043179813, 0.663186547), across (-0.499821169, 0.694197923, 0.517945985), size 8221 m, relief 194 m
+    Sphere 1 site 11 Butte: centre (-0.070232700, 0.172387925, -0.982522148), across (0.056945546, 0.984041004, 0.168583831), size 2137 m, relief 195 m
+    Sphere 1 site 12 Butte: centre (-0.546653105, -0.141919392, 0.825244975), across (0.030384004, -0.988245670, -0.149824256), size 1725 m, relief 155 m
+    Sphere 1 site 13 Butte: centre (0.961910864, -0.089039852, -0.258455787), across (0.258121085, -0.015453366, 0.965988975), size 2243 m, relief 305 m
+    Sphere 1 site 14 Plateau: centre (-0.867063236, -0.141245763, -0.477756193), across (-0.494067742, 0.367014061, 0.788160990), size 8178 m, relief 200 m
+    Sphere 1 site 16 Mesa: centre (0.444638695, -0.266188400, -0.855242753), across (-0.628505812, -0.773017796, -0.086162243), size 4616 m, relief 200 m
+    Sphere 1 site 19 Butte: centre (-0.304271331, -0.531772138, -0.790340022), across (-0.234340219, -0.762396305, 0.603188641), size 2138 m, relief 194 m
+    Sphere 1 site 21 Plateau: centre (0.510845075, -0.737890010, -0.441084621), across (0.166017446, -0.418748339, 0.892797870), size 9418 m, relief 178 m
+    Sphere 1 site 22 Plateau: centre (-0.456144563, -0.862288768, -0.219977769), across (0.632821676, -0.488098925, 0.601079168), size 9321 m, relief 161 m
+    Sphere 1 site 23 Plateau: centre (0.177340713, -0.975973872, 0.126590966), across (0.206369347, 0.162648213, 0.964861260), size 8191 m, relief 160 m
+    Matched mesa site 0, Mesa, direction (0.281885831, 0.959443921, 0.002782138); size 3832.74 m; relief Meridian 434.08 m, Cinder 271.30 m.

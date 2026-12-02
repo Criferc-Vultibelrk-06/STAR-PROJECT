@@ -1,0 +1,301 @@
+{
+  "data": "Profile\\Saved\\VolcanicStreaming\\9712EFF7418A1C6B83816B9D656A0728",
+  "failures": [],
+  "cases": {
+    "0": {
+      "frames": 2208,
+      "flight_ms": {
+        "median": 20.871,
+        "p95": 90.574,
+        "p99": 160.764,
+        "max": 861.318
+      },
+      "frames_over_ms": {
+        "50": 219,
+        "100": 51,
+        "250": 16
+      },
+      "common_window_frames": 160,
+      "common_window_staging_frames": 0,
+      "common_window_ms": {
+        "median": 24.231,
+        "p95": 27.911,
+        "p99": 61.952,
+        "max": 63.724
+      },
+      "common_window_draw_calls": {
+        "median": 201.0,
+        "p95": 201.0,
+        "p99": 201.0,
+        "max": 201.0
+      },
+      "common_frames": 64,
+      "common_ms": {
+        "median": 24.343,
+        "p95": 31.722,
+        "p99": 63.724,
+        "max": 63.724
+      },
+      "common_draw_calls": {
+        "median": 201.0,
+        "p95": 201.0,
+        "p99": 201.0,
+        "max": 201.0
+      },
+      "peak_geometry_mib": 0.0,
+      "peak_submitted_triangles": 0,
+      "peak_resident_rocks": 0,
+      "peak_process_mib": 3085.3,
+      "event_counts": {},
+      "event_ms": {},
+      "install_frame_ms": {},
+      "worst_frame": {
+        "pass": 0,
+        "frame": 29,
+        "resident": 0,
+        "pending": 0,
+        "events": {}
+      }
+    },
+    "1": {
+      "frames": 2208,
+      "flight_ms": {
+        "median": 24.736,
+        "p95": 91.599,
+        "p99": 171.743,
+        "max": 1332.596
+      },
+      "frames_over_ms": {
+        "50": 259,
+        "100": 86,
+        "250": 5
+      },
+      "common_window_frames": 160,
+      "common_window_staging_frames": 0,
+      "common_window_ms": {
+        "median": 36.35,
+        "p95": 48.3,
+        "p99": 53.623,
+        "max": 59.276
+      },
+      "common_window_draw_calls": {
+        "median": 653.0,
+        "p95": 653.0,
+        "p99": 653.0,
+        "max": 653.0
+      },
+      "common_frames": 64,
+      "common_ms": {
+        "median": 35.698,
+        "p95": 43.19,
+        "p99": 47.726,
+        "max": 47.726
+      },
+      "common_draw_calls": {
+        "median": 653.0,
+        "p95": 653.0,
+        "p99": 653.0,
+        "max": 653.0
+      },
+      "peak_geometry_mib": 281.9,
+      "peak_submitted_triangles": 3288482,
+      "peak_resident_rocks": 5460,
+      "peak_process_mib": 3491.2,
+      "event_counts": {
+        "request": 4,
+        "read_decode": 4,
+        "submit_mesh": 544,
+        "submit_rocks": 176,
+        "install": 4,
+        "request_to_ready": 4,
+        "detach": 4,
+        "release_batch": 720,
+        "unload": 4
+      },
+      "event_ms": {
+        "detach": {
+          "median": 57.691,
+          "p95": 93.087,
+          "p99": 93.087,
+          "max": 93.087
+        },
+        "install": {
+          "median": 100.648,
+          "p95": 106.695,
+          "p99": 106.695,
+          "max": 106.695
+        },
+        "read_decode": {
+          "median": 864.355,
+          "p95": 1245.518,
+          "p99": 1245.518,
+          "max": 1245.518
+        },
+        "release_batch": {
+          "median": 0.021,
+          "p95": 0.369,
+          "p99": 0.555,
+          "max": 12.389
+        },
+        "request_to_ready": {
+          "median": 2761.757,
+          "p95": 3626.143,
+          "p99": 3626.143,
+          "max": 3626.143
+        },
+        "submit_mesh": {
+          "median": 1.428,
+          "p95": 1.814,
+          "p99": 2.118,
+          "max": 5.584
+        },
+        "submit_rocks": {
+          "median": 2.774,
+          "p95": 3.616,
+          "p99": 4.348,
+          "max": 4.385
+        },
+        "unload": {
+          "median": 417.937,
+          "p95": 481.094,
+          "p99": 481.094,
+          "max": 481.094
+        }
+      },
+      "install_frame_ms": {
+        "median": 104.756,
+        "p95": 112.214,
+        "p99": 112.214,
+        "max": 112.214
+      },
+      "worst_frame": {
+        "pass": 1,
+        "frame": 214,
+        "resident": 1,
+        "pending": 0,
+        "events": {}
+      }
+    },
+    "3": {
+      "frames": 2208,
+      "flight_ms": {
+        "median": 24.795,
+        "p95": 108.478,
+        "p99": 265.6,
+        "max": 1691.871
+      },
+      "frames_over_ms": {
+        "50": 508,
+        "100": 121,
+        "250": 24
+      },
+      "common_window_frames": 160,
+      "common_window_staging_frames": 6,
+      "common_window_ms": {
+        "median": 56.74,
+        "p95": 70.604,
+        "p99": 126.484,
+        "max": 142.047
+      },
+      "common_window_draw_calls": {
+        "median": 1557.0,
+        "p95": 1557.0,
+        "p99": 1557.0,
+        "max": 1557.0
+      },
+      "common_frames": 64,
+      "common_ms": {
+        "median": 57.151,
+        "p95": 66.235,
+        "p99": 91.845,
+        "max": 91.845
+      },
+      "common_draw_calls": {
+        "median": 1557.0,
+        "p95": 1557.0,
+        "p99": 1557.0,
+        "max": 1557.0
+      },
+      "peak_geometry_mib": 845.7,
+      "peak_submitted_triangles": 9865446,
+      "peak_resident_rocks": 16380,
+      "peak_process_mib": 4138.1,
+      "event_counts": {
+        "request": 12,
+        "read_decode": 12,
+        "submit_mesh": 1632,
+        "submit_rocks": 528,
+        "install": 12,
+        "request_to_ready": 12,
+        "detach": 12,
+        "release_batch": 2160,
+        "unload": 12
+      },
+      "event_ms": {
+        "detach": {
+          "median": 56.375,
+          "p95": 119.064,
+          "p99": 119.064,
+          "max": 119.064
+        },
+        "install": {
+          "median": 110.27,
+          "p95": 160.467,
+          "p99": 160.467,
+          "max": 160.467
+        },
+        "read_decode": {
+          "median": 778.082,
+          "p95": 1750.835,
+          "p99": 1750.835,
+          "max": 1750.835
+        },
+        "release_batch": {
+          "median": 0.037,
+          "p95": 0.606,
+          "p99": 0.792,
+          "max": 6.504
+        },
+        "request_to_ready": {
+          "median": 6010.019,
+          "p95": 7096.385,
+          "p99": 7096.385,
+          "max": 7096.385
+        },
+        "submit_mesh": {
+          "median": 1.48,
+          "p95": 2.103,
+          "p99": 2.562,
+          "max": 7.002
+        },
+        "submit_rocks": {
+          "median": 3.149,
+          "p95": 4.29,
+          "p99": 5.688,
+          "max": 8.279
+        },
+        "unload": {
+          "median": 1922.501,
+          "p95": 3434.344,
+          "p99": 3434.344,
+          "max": 3434.344
+        }
+      },
+      "install_frame_ms": {
+        "median": 121.97,
+        "p95": 208.099,
+        "p99": 208.099,
+        "max": 208.099
+      },
+      "worst_frame": {
+        "pass": 3,
+        "frame": 1011,
+        "resident": 0,
+        "pending": 1,
+        "events": {
+          "release_batch": 4
+        }
+      }
+    }
+  }
+}

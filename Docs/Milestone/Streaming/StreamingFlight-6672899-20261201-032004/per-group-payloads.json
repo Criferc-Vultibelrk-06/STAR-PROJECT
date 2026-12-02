@@ -1,0 +1,77 @@
+[
+  {
+    "name": "group-0.bin",
+    "bytes": 17543670,
+    "sha256": "EEF4D10FE70E1D5B0BEB23D46FD43F759DBAC006EBC5F92990FE58C2F92A6B34",
+    "roles": [
+      {
+        "slot": "0",
+        "shards": 5,
+        "triangles": 113564.0,
+        "vertices": 58236.0
+      },
+      {
+        "slot": "1",
+        "shards": 3,
+        "triangles": 55003.0,
+        "vertices": 28695.0
+      },
+      {
+        "slot": "2",
+        "shards": 2,
+        "triangles": 33659.0,
+        "vertices": 18043.0
+      }
+    ]
+  },
+  {
+    "name": "group-1.bin",
+    "bytes": 17543670,
+    "sha256": "0F9913E2A2BF6BEA73A43FBB6F338C7BDD53D1600156489337823A8B8F02B751",
+    "roles": [
+      {
+        "slot": "0",
+        "shards": 5,
+        "triangles": 113564.0,
+        "vertices": 58236.0
+      },
+      {
+        "slot": "1",
+        "shards": 3,
+        "triangles": 55003.0,
+        "vertices": 28695.0
+      },
+      {
+        "slot": "2",
+        "shards": 2,
+        "triangles": 33659.0,
+        "vertices": 18043.0
+      }
+    ]
+  },
+  {
+    "name": "group-2.bin",
+    "bytes": 17543670,
+    "sha256": "D479149B8932D6EAECF1C79A407CEF005F377D642D8438436B5776717B04D774",
+    "roles": [
+      {
+        "slot": "0",
+        "shards": 5,
+        "triangles": 113564.0,
+        "vertices": 58236.0
+      },
+      {
+        "slot": "1",
+        "shards": 3,
+        "triangles": 55003.0,
+        "vertices": 28695.0
+      },
+      {
+        "slot": "2",
+        "shards": 2,
+        "triangles": 33659.0,
+        "vertices": 18043.0
+      }
+    ]
+  }
+]

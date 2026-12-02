@@ -1,0 +1,61 @@
+{
+  "trajectory_poses": 341,
+  "matched_poses": [
+    {
+      "Step": "115",
+      "Frame": "798",
+      "EyeXcm": "150104201.166",
+      "EyeYcm": "2741903.408",
+      "EyeZcm": "925381.970",
+      "NearLOD": "0",
+      "Capture": "SwitchFar"
+    },
+    {
+      "Step": "116",
+      "Frame": "811",
+      "EyeXcm": "150104201.166",
+      "EyeYcm": "2741903.408",
+      "EyeZcm": "925381.970",
+      "NearLOD": "1",
+      "Capture": "SwitchNear"
+    }
+  ],
+  "frame_size": [
+    1280,
+    720
+  ],
+  "full_frame": {
+    "mean_absolute_channel_values_0_to_255": 0.2416847511574074,
+    "p95_max_channel_delta": 1.0,
+    "p99_max_channel_delta": 2.0,
+    "p99_9_max_channel_delta": 2.0,
+    "fraction_of_pixels_with_channel_delta_gt_8": 9.765625e-06,
+    "fraction_of_pixels_with_channel_delta_gt_32": 0.0
+  },
+  "lower_half": {
+    "mean_absolute_channel_values_0_to_255": 0.21837890625,
+    "p95_max_channel_delta": 1.0,
+    "p99_max_channel_delta": 2.0,
+    "p99_9_max_channel_delta": 2.0,
+    "fraction_of_pixels_with_channel_delta_gt_8": 1.3020833333333334e-05,
+    "fraction_of_pixels_with_channel_delta_gt_32": 0.0
+  },
+  "captures_sha256": {
+    "Approach000.png": "9b35449953e9ef86a1e867873cbd50968c480cfd24fb97df5d8edfef64f74bb8",
+    "Approach032.png": "b0b9e0005f0750900ba41d43b8af9757833d5765ca4a9b54bcda512a22be9b1e",
+    "Approach064.png": "b8d2cb5404a0219eaec201b00742f87b6280f07915159ae0ebe394e8f2c99a8c",
+    "Approach096.png": "5c9e4352be7e580ebe1ac89da646d1b3cae983ef27285e417ad8d13badc0a193",
+    "Approach128.png": "4dee4f00d3b60bdda8aafaf28863b48a5e3c88acdc4765a5c6d7baac33677532",
+    "Approach160.png": "8fbfce140bf5d51ca7b51dc3ff970bc44d4a667e0e63e01948e809ee3fff4fe4",
+    "Approach192.png": "40bc9e50744e3b2786883fba3464f267b21cebbfee2ffe27989752233bfccff4",
+    "Walk000.png": "3ccbcc474d23ebedf57e8a7b53e246a87933eec5f95521ba810b89f37d24a38b",
+    "Walk024.png": "a8b445cbdc2d575189d22e0116bd94ed0f6afdb01f2d725c59120424a7894dd6",
+    "Walk048.png": "49f2100a86478e97e9723d396a0ab56449446f7ed62348ef8dfb2aa20ba2907a",
+    "Walk072.png": "4a0f7751a2fe24426d173cfe82d1e05dabb77005c67478149601ca0c3db1da72",
+    "Walk096.png": "973252d7b542ae955feb23eeb1d9d0a7a459c211cc61929ffbbad7ed67d8483e",
+    "Walk120.png": "5e4c7b2d87d8ddd1411a1dec9768b8ab0c73deac9ba33b5ac15a0ef2918d1ce9",
+    "Walk144.png": "0a14194bd1833a9f34dab835e84353463996ba76caae01438cef581434159313",
+    "SwitchFar.png": "d0a666cdf1289d928d899abf2dcfb2b7b438d00ef2b984105f7090ce8c36255a",
+    "SwitchNear.png": "640765bc8616cda52e59740618930c46954cc1634f0e58ccfe9a07b73d06ba7d"
+  }
+}

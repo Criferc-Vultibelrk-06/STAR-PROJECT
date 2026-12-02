@@ -1,0 +1,264 @@
+{
+  "sample_period": "roughly one second; interval-end wall-clock stamps",
+  "core_accounting": "CPU deltas for processes observed in both samples; OS total includes all processes",
+  "measured_blocks": [
+    {
+      "name": "pass0 0 regions",
+      "start_utc": "2026-12-01T11:21:21.398538+00:00",
+      "end_utc": "2026-12-01T11:21:46.683000+00:00",
+      "end_method": "next pass log or final CSV write; approximate to one frame",
+      "host_samples": 24,
+      "system_busy_pct": {
+        "min": 14.03,
+        "median": 22.795,
+        "p95": 28.04,
+        "max": 34.05
+      },
+      "available_mib": {
+        "min": 3556.2,
+        "median": 3761.7,
+        "p95": 3862.5,
+        "max": 3891.2
+      },
+      "game_cores": {
+        "min": 0.787,
+        "median": 1.246,
+        "p95": 1.627,
+        "max": 1.874
+      },
+      "python_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "unreal_build_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "other_observed_cores": {
+        "min": 1.093,
+        "median": 1.938,
+        "p95": 2.506,
+        "max": 3.143
+      }
+    },
+    {
+      "name": "pass1 1 regions",
+      "start_utc": "2026-12-01T11:21:47.619792+00:00",
+      "end_utc": "2026-12-01T11:22:12.070000+00:00",
+      "end_method": "next pass log or final CSV write; approximate to one frame",
+      "host_samples": 24,
+      "system_busy_pct": {
+        "min": 12.87,
+        "median": 25.255,
+        "p95": 38.89,
+        "max": 39.93
+      },
+      "available_mib": {
+        "min": 3453.0,
+        "median": 3518.4,
+        "p95": 3573.2,
+        "max": 3582.7
+      },
+      "game_cores": {
+        "min": 0.857,
+        "median": 1.4,
+        "p95": 2.296,
+        "max": 2.337
+      },
+      "python_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "unreal_build_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "other_observed_cores": {
+        "min": 1.101,
+        "median": 1.65,
+        "p95": 2.382,
+        "max": 2.832
+      }
+    },
+    {
+      "name": "pass2 3 regions",
+      "start_utc": "2026-12-01T11:22:13.180242+00:00",
+      "end_utc": "2026-12-01T11:22:38.681000+00:00",
+      "end_method": "next pass log or final CSV write; approximate to one frame",
+      "host_samples": 25,
+      "system_busy_pct": {
+        "min": 6.99,
+        "median": 17.63,
+        "p95": 24.42,
+        "max": 29.85
+      },
+      "available_mib": {
+        "min": 3475.6,
+        "median": 3579.4,
+        "p95": 3614.7,
+        "max": 3641.7
+      },
+      "game_cores": {
+        "min": 0.832,
+        "median": 1.376,
+        "p95": 1.866,
+        "max": 2.205
+      },
+      "python_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "unreal_build_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "other_observed_cores": {
+        "min": 0.183,
+        "median": 0.766,
+        "p95": 1.5,
+        "max": 2.019
+      }
+    },
+    {
+      "name": "pass3 3 regions",
+      "start_utc": "2026-12-01T11:22:39.805481+00:00",
+      "end_utc": "2026-12-01T11:23:05.623000+00:00",
+      "end_method": "next pass log or final CSV write; approximate to one frame",
+      "host_samples": 25,
+      "system_busy_pct": {
+        "min": 7.27,
+        "median": 12.62,
+        "p95": 15.02,
+        "max": 15.03
+      },
+      "available_mib": {
+        "min": 3596.8,
+        "median": 3622.1,
+        "p95": 3633.3,
+        "max": 3658.6
+      },
+      "game_cores": {
+        "min": 0.791,
+        "median": 1.294,
+        "p95": 1.796,
+        "max": 1.849
+      },
+      "python_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "unreal_build_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "other_observed_cores": {
+        "min": 0.167,
+        "median": 0.412,
+        "p95": 0.714,
+        "max": 0.808
+      }
+    },
+    {
+      "name": "pass4 1 regions",
+      "start_utc": "2026-12-01T11:23:06.735069+00:00",
+      "end_utc": "2026-12-01T11:23:31.977000+00:00",
+      "end_method": "next pass log or final CSV write; approximate to one frame",
+      "host_samples": 24,
+      "system_busy_pct": {
+        "min": 8.62,
+        "median": 12.08,
+        "p95": 19.03,
+        "max": 19.76
+      },
+      "available_mib": {
+        "min": 3583.4,
+        "median": 3640.85,
+        "p95": 3654.1,
+        "max": 3654.8
+      },
+      "game_cores": {
+        "min": 0.673,
+        "median": 1.233,
+        "p95": 1.558,
+        "max": 1.665
+      },
+      "python_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "unreal_build_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "other_observed_cores": {
+        "min": 0.231,
+        "median": 0.468,
+        "p95": 1.412,
+        "max": 1.482
+      }
+    },
+    {
+      "name": "pass5 0 regions",
+      "start_utc": "2026-12-01T11:23:33.100194+00:00",
+      "end_utc": "2026-12-01T11:23:57.580015+00:00",
+      "end_method": "next pass log or final CSV write; approximate to one frame",
+      "host_samples": 24,
+      "system_busy_pct": {
+        "min": 8.61,
+        "median": 11.53,
+        "p95": 17.41,
+        "max": 18.11
+      },
+      "available_mib": {
+        "min": 3629.7,
+        "median": 3635.95,
+        "p95": 3641.9,
+        "max": 3642.2
+      },
+      "game_cores": {
+        "min": 0.731,
+        "median": 1.246,
+        "p95": 1.436,
+        "max": 1.507
+      },
+      "python_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "unreal_build_cores": {
+        "min": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "other_observed_cores": {
+        "min": 0.228,
+        "median": 0.479,
+        "p95": 0.699,
+        "max": 0.973
+      }
+    }
+  ]
+}
