@@ -5,6 +5,7 @@
 
 class UProceduralMeshComponent;
 class UDirectionalLightComponent;
+class USkyAtmosphereComponent;
 class UStaticMeshComponent;
 
 // Fixed fine boundaries on both LODs keep neighbouring tiles watertight.
@@ -19,11 +20,16 @@ public:
     virtual void Tick(float Dt) override;
     void SelectDetail(const FVector& Viewer);
     int32 FineCount() const;
+    UPROPERTY(VisibleAnywhere, Category="Atmosphere") TObjectPtr<USkyAtmosphereComponent> Atmosphere;
+    // Vertical extinction optical depth of suspended dust at the reference surface.
+    UPROPERTY(EditAnywhere, Category="Atmosphere", meta=(ClampMin="0", UIMax="1"))
+    float DustOpticalDepth = .075f;
     const TArray<TObjectPtr<UProceduralMeshComponent>>& GetTiles() const { return Tiles; }
 private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Tiles;
     UPROPERTY() TObjectPtr<UMaterialInterface> Rock;
     void BuildTerrain();
+    void ConfigureAtmosphere();
 };
 
 UCLASS()
@@ -33,9 +39,13 @@ class ASurveyStar : public AActor
 public:
     ASurveyStar();
     virtual void OnConstruction(const FTransform& Transform) override;
+    virtual void BeginPlay() override;
     UPROPERTY(VisibleAnywhere, Category="Star") TObjectPtr<UStaticMeshComponent> Photosphere;
     UPROPERTY(VisibleAnywhere, Category="Star") TObjectPtr<UDirectionalLightComponent> Sunlight;
-    UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="1", Units="cm")) double Radius = 126000.;
+    UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="1", Units="cm")) double Radius = 126000000.;
     UPROPERTY(EditAnywhere, Category="Star", meta=(ClampMin="0", Units="lux")) float Illuminance = 12.f;
     static FVector InitialPosition();
+private:
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> DistantStars;
+    UPROPERTY() TObjectPtr<UMaterialInterface> LegacySkyMaterial;
 };

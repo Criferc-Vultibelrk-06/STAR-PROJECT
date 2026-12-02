@@ -21,7 +21,7 @@ struct FieldNoise {
 terrain = noise + """
 float3 d=normalize(P);
 float beds=g.value(P*.0025)*.62+g.value(P*.008)*.38;
-float ridge=smoothstep(450.,2450.,length(P)-25000.);
+float ridge=smoothstep(450.,2450.,length(P)-150000000.);
 float basin=1.-smoothstep(.105,.23,distance(d,normalize(float3(.89,.42,-.17))));
 float3 dust=lerp(Albedo*float3(.81,.68,.62),float3(.19,.155,.135),basin*.88);
 float layer=length(P)*.038+g.value(P*.009)*1.7+d.z*23.;
@@ -48,7 +48,9 @@ if(close>.001) {
     color*=1.-.60*close*basin*(1.-smoothstep(.009,.061,second-first));
   }
 }
-return color;
+float frostRegion=(1.-smoothstep(.72,1.12,length((P.yz-float2(850000.,0.))/float2(1550000.,720000.))))*step(0.,P.x);
+float snow=saturate(.74+.7*(beds-.45));
+return lerp(color,float3(.46,.57,.64)*(.74+.34*beds),frostRegion*snow);
 """
 rock_code = noise + """
 float h=length(P);
@@ -152,3 +154,7 @@ for name,(tint,bedding) in palettes.items():
     save(mesh)
     print("ROCK",name,mesh.get_bounds().box_extent)
 print("GEOLOGY_ASSETS_READY")
+
+from runpy import run_path
+from pathlib import Path
+run_path(str(Path(__file__).with_name("RefineSurfaceMaterials.py")))

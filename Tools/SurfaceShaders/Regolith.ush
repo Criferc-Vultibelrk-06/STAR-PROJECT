@@ -1,0 +1,50 @@
+
+struct FieldNoise {
+ float hash(float3 p) {p=frac(p*.1031);p+=dot(p,p.yzx+33.33);return frac((p.x+p.y)*p.z);}
+ float value(float3 p) {
+   float3 i=floor(p),f=frac(p);f=f*f*(3.-2.*f);
+   float4 a=float4(hash(i),hash(i+float3(1,0,0)),hash(i+float3(0,1,0)),hash(i+float3(1,1,0)));
+   i.z+=1.;float4 b=float4(hash(i),hash(i+float3(1,0,0)),hash(i+float3(0,1,0)),hash(i+float3(1,1,0)));
+   float4 c=lerp(a,b,f.z);return lerp(lerp(c.x,c.y,f.x),lerp(c.z,c.w,f.x),f.y);
+ }
+}; FieldNoise g;
+
+float3 d=normalize(P);
+float px=max(length(ddx(Q)),length(ddy(Q)));
+float beds=lerp(g.value(Q*.0025),.5,smoothstep(.25,1.,px*.0025))*.62+
+           lerp(g.value(Q*.008),.5,smoothstep(.25,1.,px*.008))*.38;
+float ridge=smoothstep(450.,2450.,length(P)-150000000.);
+float basin=1.-smoothstep(.105,.23,distance(d,normalize(float3(.89,.42,-.17))));
+float3 dust=lerp(Albedo*float3(.81,.68,.62),float3(.19,.155,.135),basin*.88);
+float layer=(length(P)-150000000.)*.038+g.value(Q*.009)*1.7+d.z*23.;
+float strata=smoothstep(.70,.92,sin(layer))*(1.-smoothstep(.35,1.4,fwidth(layer)));
+float3 color=dust*(.52+.87*beds)*(1.-.32*ridge*strata);
+float footprint=px;
+float close=1.-smoothstep(.6,3.5,footprint);
+if(close>.001) {
+  float grit=g.value(Q*.42)*.68+g.value(Q*1.13)*.32;
+  float fleck=smoothstep(.69,.84,grit);
+  color*=1.+close*((grit-.5)*.87+fleck*.62);
+  float chips=g.value(Q*.082);
+  color*=1.-.37*close*smoothstep(.61,.81,chips);
+  if(basin>.002){
+    // Crack edges of a local Voronoi tessellation, projected in the basin's tangent plane.
+    float2 uv=float2(dot(P,float3(-.426,.905,0)),dot(P,float3(.154,.072,.985)))*.027;
+    float2 id=floor(uv),f=frac(uv); float first=10.,second=10.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+      float2 off=float2(x,y), k=id+off;
+      float2 v=off+.16+.68*float2(g.hash(float3(k,3)),g.hash(float3(k,8)))-f;
+      float v2=dot(v,v);
+      second=min(second,max(first,v2));first=min(first,v2);
+    }
+    color*=1.-.60*close*basin*(1.-smoothstep(.009,.061,second-first));
+  }
+}
+float frostRegion=(1.-smoothstep(.72,1.12,length((P.yz-float2(850000.,0.))/float2(1550000.,720000.))))*step(0.,P.x);
+float snow=saturate(.74+.7*(beds-.45));
+float2 wind=Q.yz*float2(.014,.004);
+float ripple=sin(wind.x+1.4*sin(wind.y)+2.3*beds);
+float relief=ripple*(1.-smoothstep(.2,1.4,fwidth(wind.x)));
+float grains=(g.value(Q*.19)-.5)*(1.-smoothstep(.6,3.5,px));
+float3 firn=lerp(float3(.16,.22,.255),float3(.31,.36,.375),beds)*(.93+.08*relief+.18*grains);
+return lerp(color,firn,frostRegion*snow);

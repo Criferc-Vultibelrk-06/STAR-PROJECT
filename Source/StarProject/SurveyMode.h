@@ -4,9 +4,12 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/HUD.h"
+#include "SurveyJournal.h"
 #include "SurveyMode.generated.h"
 
 class UCameraComponent;
+class ASurveyPort;
+class ASurveySettlement;
 
 UCLASS()
 class ASurveyPawn : public APawn
@@ -16,15 +19,51 @@ public:
     ASurveyPawn();
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    int Destination=0; // pad 01, city, remaining pads, then journal entries
+    TArray<FSurveyMark> Marks;
+    FVector TargetPosition() const;
+    FString TargetLabel(int Index) const;
+    bool PadGuidance(int& Pad,double& Lateral) const;
+    double VerticalSpeed=0.;
+    bool Scan();
+    bool MarkPosition(FString Name,const FVector& Position,const FString& Source);
+    bool EnterCoordinates(const FString& Name,const FString& Lat,const FString& Lon);
+    bool RenameSelected(const FString& Name);
+    bool WriteCheckpoint();
+    bool ContinueCheckpoint();
+    bool SaveAndQuit();
+    void OpenNavigation();
+    void CloseNavigation();
+    FString Notice;
+    double NoticeUntil=0.;
     bool IsFlying() const { return bFlying; }
+    bool IsOnExpress() const { return bRiding; }
+    FString TransitHint() const;
+    bool UseSurveyDesk();
     double Altitude() const;
+    double SurfaceClearance() const;
+    FVector ShipPosition() const { return Ship->GetActorLocation(); }
 private:
+    friend class ASurveyHUD;
+    void Report(const FString& Text);
+    FString Profile;
+    int64 SaveGeneration=0;
+    double NextSave=0.;
+    bool bFirstTick=true;
+    bool bCheckpointEnabled=true;
+    TSharedPtr<class SWidget> NavigationPanel;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<AActor> Ship;
     FVector Heading = FVector::YAxisVector;
     double Pitch = 0;
     double JumpSpeed = 0;
     bool bFlying = false;
+    bool bRiding = false;
+    UPROPERTY() TObjectPtr<ASurveyPort> Port;
+    UPROPERTY() TObjectPtr<ASurveySettlement> Exchange;
+    UPROPERTY() TObjectPtr<ASurveySettlement> Quarry;
+    ASurveySettlement* NearbyDesk() const;
 };
 
 UCLASS()
@@ -33,6 +72,7 @@ class ASurveyHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawAtmosphereInstruments(const ASurveyPawn& Pilot);
 };
 
 UCLASS()

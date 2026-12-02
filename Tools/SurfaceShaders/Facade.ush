@@ -1,0 +1,20 @@
+struct Facade {
+    float area(float x,float a,float b){return floor(x)*(b-a)+clamp(frac(x)-a,0.,b-a);}
+    float band(float x,float w,float a,float b){
+        w=max(.015,w);
+        return saturate((area(x+w*.5,a,b)-area(x-w*.5,a,b))/w);
+    }
+    float3 panels(float2 uv,float2 w){
+        float coverage=band(uv.x,w.x,.13,.82)*band(uv.y,w.y,.31,.78);
+        float2 cell=floor(uv);
+        float seed=frac(dot(frac(cell*.1031),float2(37.13,19.71)));
+        float3 light=lerp(float3(.12,.30,.34),float3(.44,.28,.16),smoothstep(.75,.96,seed));
+        float3 detail=light*(.18+.82*smoothstep(.28,.68,seed))*coverage;
+        float unresolved=smoothstep(.2,1.1,max(w.x,w.y));
+        return lerp(detail,float3(.032,.054,.061),unresolved);
+    }
+}; Facade f;
+float3 n=abs(normalize(Parameters.TangentToWorld[2].xyz));
+float2 a=P.zx/float2(260.,335.), b=P.yx/float2(260.,335.);
+float blend=smoothstep(-.12,.12,n.z-n.y);
+return float3(.014,.036,.047)+(1.-smoothstep(.48,.85,n.x))*lerp(f.panels(a,fwidth(a)),f.panels(b,fwidth(b)),blend);

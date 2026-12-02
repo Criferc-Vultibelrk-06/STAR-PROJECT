@@ -58,11 +58,13 @@ void ASurveyGeology::Populate()
     auto Place = [&](ERock Kind,const FVector& Direction,double Scale,double Strike) {
         const FVector Up=Direction.GetSafeNormal();
         const double Ground=SurveyTerrain::GroundRadius(Up);
+        const FVector At=Up*Ground;
+        if(Up.X>.9 && At.Y>-7200. && At.Y<28200. && FMath::Abs(At.Z)<11200.) return;
         // Keep the landing apron and its eastbound exit clear for the hull and astronaut.
         const bool OnApproach=Up.X>.94 && Up.Y>-.035 && Up.Y<.245;
         const double Radius=Scale*(Kind==Ledge ? 270. : Kind==Slab ? 170. : 130.);
         if (OnApproach && FMath::Abs(Up.Z)*Ground<480.+Radius && Kind!=Chip) return;
-        if (Kind==Chip && FVector::Dist(Up,FVector(1,.015,0).GetSafeNormal())<.044) return;
+        if (Kind==Chip && Up.X>.99 && FMath::Abs(At.Y)<5500. && FMath::Abs(At.Z)<10500.) return;
         const FVector Normal=SurveyTerrain::Normal(Up);
         const FQuat Basis=FRotationMatrix::MakeFromZX(Normal,FVector::ZAxisVector.Equals(Normal,.01)
             ? FVector::YAxisVector : FVector::VectorPlaneProject(FVector(.17,.35,1),Normal).GetSafeNormal()).ToQuat();
@@ -78,7 +80,7 @@ void ASurveyGeology::Populate()
         const FVector Site(R*FMath::Cos(Angle),R*FMath::Sin(Angle),Z);
         const double Strike=Random.FRand()*2.*PI;
         const bool Low=SurveyTerrain::GroundRadius(Site)<SurveyTerrain::MeanRadius-280.;
-        const bool Exposed=FVector::DotProduct(Site,SurveyTerrain::Normal(Site))<.95;
+        const bool Exposed=FVector::DotProduct(Site,SurveyTerrain::Normal(Site))<.997 || Clump%17==0;
         Place(Exposed ? Ledge : Low ? Slab : Basalt,Site,Random.FRandRange(.45,1.38),Strike);
         for (int J=0;J<6;++J)
         {
@@ -103,20 +105,22 @@ void ASurveyGeology::Populate()
     // Discontinuous ejecta arcs leave the cracked basin floor open.
     for(int I=0;I<140;++I)
     {
-        const double A=I*2.*PI/140., Dist=Random.FRandRange(4190.,4870.);
+        const double A=I*2.*PI/140., Dist=SurveyTerrain::MeanRadius*Random.FRandRange(.168,.195);
         if(FMath::Sin(3.*A+.35)<-.56) continue;
         Place(I%6==0 ? Basalt : Slab,Offset(Basin,Dist*FMath::Cos(A),Dist*FMath::Sin(A)),
               Random.FRandRange(.61,1.58),A+.2);
     }
-    // A few legible shoulder outcrops either side of the landing traverse.
-    for(int I=0;I<22;++I)
+    // Broken outcrops and gravel fans skirt the settled valley. Leave gaps for
+    // approach corridors rather than ringing the town with a continuous berm.
+    for(int I=0;I<270;++I)
     {
-        const double East=Random.FRandRange(-900.,3100.);
-        const double North=(I%2 ? 1. : -1.)*Random.FRandRange(800.,1920.);
-        Place(I%4==0 ? Ledge : Basalt,Offset(FVector::XAxisVector,East,North),Random.FRandRange(.55,1.58),.78);
-        for(int J=0;J<15;++J)
-            Place(J%4 ? Chip : Talus,Offset(FVector::XAxisVector,East+Random.FRandRange(-330.,330.),North+Random.FRandRange(-340.,340.)),
-                  J%4 ? Random.FRandRange(.09,.28) : Random.FRandRange(.20,.49),Random.FRand()*PI);
+        const double A=Random.FRandRange(-PI,PI), R=Random.FRandRange(1.03,1.94);
+        const double East=28700.+62500.*R*FMath::Cos(A), North=43500.*R*FMath::Sin(A);
+        const auto Site=Offset(FVector::XAxisVector,East,North);
+        Place(I%4==0 ? Ledge : Basalt,Site,Random.FRandRange(.65,2.1),A+.4);
+        for(int J=0;J<12;++J)
+            Place(J%4 ? Chip : Talus,Offset(Site,Random.FRandRange(-730.,730.),Random.FRandRange(-460.,460.)),
+                  J%4 ? Random.FRandRange(.09,.28) : Random.FRandRange(.20,.69),A);
     }
     for(int I=0;I<Count;++I) Beds[I]->AddInstances(Batch[I],false,false,false);
 }
