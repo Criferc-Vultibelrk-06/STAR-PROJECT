@@ -32,6 +32,36 @@ namespace
         }
         return true;
     }
+
+    // Keep the actual feature record and move its competitors away when measuring
+    // its authored section. Boundary tests below use the complete unmodified planet.
+    bool CheckVariantShape(FPlanet P, int32 SiteIndex)
+    {
+        const FRegion& Site = P.Regions[SiteIndex];
+        for (int32 I = 0; I < RegionCount; ++I)
+            if (I != SiteIndex)
+                P.Regions[I].Center = -Site.Center;
+        const auto Section = [&](double Fraction)
+        {
+            const double X = Fraction * .5 * Site.SizeMeters * Site.DemoCmPerMeter / P.RadiusCm;
+            const FVector3d N = FMath::Sqrt(1. - X*X) * Site.Center + X * Site.Across;
+            return Sample(P, N).HeightCm / Site.DemoCmPerMeter;
+        };
+        const double Center = Section(0.);
+        if (Site.Family == EFamily::ImpactStructure)
+        {
+            const bool bRaisedRim = Section(1.) > .035 * Site.SizeMeters;
+            const double Floor = Section(.38);
+            return bRaisedRim && (Site.Variant == EVariant::SimpleCrater
+                ? FMath::IsNearlyEqual(Center, -.20 * Site.SizeMeters, .001) && Floor > Center
+                : Center > Floor + .50 * Site.ReliefMeters && Floor < -.95 * Site.ReliefMeters);
+        }
+        const bool bFlatCrown = FMath::IsNearlyEqual(Center, Section(.06), .01);
+        const bool bBenches = Section(.45) > Section(.69) && Section(.69) > Section(.91);
+        const double EdgeAsymmetry = FMath::Abs(Section(-.95) - Section(.95));
+        return bFlatCrown && bBenches && (Site.Variant == EVariant::Plateau
+            ? EdgeAsymmetry > .03 * Site.ReliefMeters : EdgeAsymmetry < .01);
+    }
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTerrainGroupSampling, "StarProject.Prototype.TerrainGroups.Sampling",
@@ -40,7 +70,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTerrainGroupSampling, "StarProject.Prototype.T
 bool FTerrainGroupSampling::RunTest(const FString&)
 {
     using namespace TerrainGroups;
-    const FRecipe Recipe = {731, 10000., {1., 0., 3.}};
+    const FRecipe Recipe = {731, 10000., {1., 3.}, EBody::Meridian};
     FPlanet A, Repeat, Other;
     FRecipe DifferentSeed = Recipe;
     ++DifferentSeed.Seed;
@@ -55,47 +85,39 @@ bool FTerrainGroupSampling::RunTest(const FString&)
     TestTrue(TEXT("Changing only the seed changes regions and sampled relief"),
         !A.Regions[0].Center.Equals(Other.Regions[0].Center, .001) &&
         FMath::Abs(First.HeightCm - Sample(Other, Probe).HeightCm) > .1);
-    TestFalse(TEXT("A recipe with no eligible terrain is rejected"), BuildPlanet({731, 10000., {}}, A));
+    TestFalse(TEXT("A recipe with no eligible terrain is rejected"), BuildPlanet({731, 10000., {}, EBody::Meridian}, A));
     TestTrue(TEXT("Rejected recipe leaves prior atlas usable"), Sample(A, Probe).HeightCm == First.HeightCm);
 
-    const int32 ExpectedCounts[DemoPlanetCount][FamilyCount] = {{15, 0, 9}, {6, 18, 0}};
+    FPlanet OnlyImpacts;
+    if (!TestTrue(TEXT("A single eligible family is sufficient"),
+        BuildPlanet({731, 10000., {0., 1.}, EBody::Cinder}, OnlyImpacts)))
+        return false;
+    bool bOnlyImpacts = true;
+    for (const auto& Cell : OnlyImpacts.Regions)
+        bOnlyImpacts &= Cell.Family == EFamily::ImpactStructure;
+    TestTrue(TEXT("Zero-weight tablelands cannot appear"), bOnlyImpacts);
+
+    const int32 ExpectedCounts[DemoPlanetCount][FamilyCount] = {{15, 9}, {18, 6}};
     for (int32 Index = 0; Index < DemoPlanetCount; ++Index)
     {
         const FPlanet& P = DemoPlanet(Index);
         int32 Counts[FamilyCount] = {};
-        const FRegion* FirstRidge = nullptr;
-        bool bRidgeVariants = false, bSiteProfiles = true;
-        for (const FRegion& Region : P.Regions)
+        uint32 VariantMask = 0;
+        bool bSiteProfiles = true;
+        for (int32 I = 0; I < RegionCount; ++I)
         {
+            const FRegion& Region = P.Regions[I];
             ++Counts[static_cast<int32>(Region.Family)];
             const FSample Site = Sample(P, Region.Center);
-            bSiteProfiles &= Site.Family == Region.Family && Site.DominantWeight == 1.f;
-            // The center is a crest, a dune zero crossing, or a bowl floor, respectively.
-            switch (Region.Family)
-            {
-            case EFamily::FoldedRidges:
-                bSiteProfiles &= Site.HeightCm > .70 * Region.ReliefCm;
-                if (FirstRidge)
-                    bRidgeVariants |= FMath::Abs(FirstRidge->WidthCm - Region.WidthCm) > 1. &&
-                        FMath::Abs(FirstRidge->Shape - Region.Shape) > .01;
-                else
-                    FirstRidge = &Region;
-                break;
-            case EFamily::Dunes:
-                bSiteProfiles &= FMath::Abs(Site.HeightCm) < 1.e-6;
-                break;
-            case EFamily::ImpactBasins:
-                bSiteProfiles &= Site.HeightCm < -.90 * Region.ReliefCm;
-                break;
-            default:
-                bSiteProfiles = false;
-            }
+            bSiteProfiles &= Site.Family == Region.Family && Site.Variant == Region.Variant &&
+                Site.DominantWeight == 1.f && CheckVariantShape(P, I);
+            VariantMask |= 1u << static_cast<uint8>(Region.Variant);
         }
         for (int32 F = 0; F < FamilyCount; ++F)
             TestEqual(FString::Printf(TEXT("Sphere %d site count for %s"), Index, FamilyName(static_cast<EFamily>(F))),
                 Counts[F], ExpectedCounts[Index][F]);
-        TestTrue(TEXT("Each family preserves its distinct profile at the region site"), bSiteProfiles);
-        TestTrue(TEXT("Shared ridge family has shape and width variants within the sphere"), bRidgeVariants);
+        TestTrue(TEXT("Volcanic crowns and scarp benches, crater rims, bowls and peaks match their variants"), bSiteProfiles);
+        TestEqual(TEXT("Both variants of each family are represented"), VariantMask, 15u);
 
         bool bPair = false, bTriple = false;
         for (int32 I = 0; I < RegionCount; ++I)
@@ -136,6 +158,29 @@ bool FTerrainGroupSampling::RunTest(const FString&)
         TestTrue(TEXT("Terrain and color agree when approaching a cube edge from neighboring faces"),
             FMath::Abs(XFace.HeightCm - YFace.HeightCm) < .02 && XFace.Color.Equals(YFace.Color, 1.e-5f));
     }
+    const FPlanet& Meridian = DemoPlanet(0);
+    const FPlanet& Cinder = DemoPlanet(1);
+    bool bFoundSharedMesa = false;
+    for (int32 I = 0; I < RegionCount; ++I)
+    {
+        const FRegion& M = Meridian.Regions[I];
+        const FRegion& C = Cinder.Regions[I];
+        if (M.Variant != EVariant::Mesa || C.Variant != EVariant::Mesa)
+            continue;
+        const FSample Old = Sample(Meridian, M.Center), Young = Sample(Cinder, C.Center);
+        TestTrue(TEXT("Shared mesa retains seed, direction, strike, size and aspect"),
+            M.Seed == C.Seed && M.Center == C.Center && M.StrikeRadians == C.StrikeRadians &&
+            M.SizeMeters == C.SizeMeters && M.Aspect == C.Aspect);
+        TestTrue(TEXT("Meridian's rounded mesa retains 1.6 times the physical crown relief"),
+            FMath::IsNearlyEqual(Old.HeightCm / M.DemoCmPerMeter, 1.6 * Young.HeightCm / C.DemoCmPerMeter, .001));
+        TestTrue(TEXT("The dust-covered Meridian crown is lighter and rougher than Cinder's young rock"),
+            Old.Color.G > Young.Color.G + .1f && Old.Color.A > Young.Color.A + .1f);
+        AddInfo(FString::Printf(TEXT("Matched mesa site %d, %s, direction (%.9f, %.9f, %.9f); size %.2f m; relief Meridian %.2f m, Cinder %.2f m."),
+            I, VariantName(M.Variant), M.Center.X, M.Center.Y, M.Center.Z, M.SizeMeters, M.ReliefMeters, C.ReliefMeters));
+        bFoundSharedMesa = true;
+        break;
+    }
+    TestTrue(TEXT("A matched-site volcanic comparison exists"), bFoundSharedMesa);
     return true;
 }
 #endif

@@ -24,7 +24,7 @@ struct FSurfaceVertex
 ATerrainGroupSphere::ATerrainGroupSphere()
 {
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("BodyOrigin")));
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(TEXT("/Game/Survey/M_Regolith"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(TEXT("/Game/Prototype/M_TerrainGroupSurface"));
     for (int32 Face = 0; Face < UE_ARRAY_COUNT(CubeFaces); ++Face)
     {
         auto* Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Face%d"), Face));
