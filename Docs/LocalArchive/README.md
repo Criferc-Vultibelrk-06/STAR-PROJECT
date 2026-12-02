@@ -47,3 +47,4 @@ Download these Git LFS archives to inspect the original per-run directory layout
 - [Star-Seams-Validation](<Star-Seams-Validation.zip>) — 67 files
 - [Star-Terrain-Validation](<Star-Terrain-Validation.zip>) — 15 files
 - [Star-Volcanic-Milestone](<Star-Volcanic-Milestone.zip>) — 470 files
+- [Route integration and Windows validation](RouteIntegrationEvidence.zip) — includes packaging outcomes, checkpoint restart results, route captures and test drivers.
